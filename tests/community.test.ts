@@ -1,0 +1,133 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync,readdirSync} from "node:fs";
+import {relevance,validAttributes} from "../lib/community/matching.ts";
+import {createMatches,currentMatches,areBlocked} from "../lib/community/service.ts";
+import {communityApi} from "../lib/community/api.ts";
+import {suggestAttributes} from "../lib/community/enrichment.ts";
+import {voiceApi} from "../lib/voice/api.ts";
+import {TwilioVerify,VerificationError,verificationFailure} from "../lib/voice/provider.ts";
+import {unseal} from "../lib/voice/privacy.ts";
+
+class Statement {
+  sqlite:DatabaseSync;sql:string;args:any[];
+  constructor(sqlite:DatabaseSync,sql:string,args:any[]=[]){this.sqlite=sqlite;this.sql=sql;this.args=args}
+  bind(...args:any[]){return new Statement(this.sqlite,this.sql,args)}
+  runNow(){return {success:true,meta:{changes:Number(this.sqlite.prepare(this.sql).run(...this.args).changes)}}}
+  async run(){return this.runNow()}
+  async first<T=any>(){return (this.sqlite.prepare(this.sql).get(...this.args)||null) as T|null}
+  async all<T=any>(){return {results:this.sqlite.prepare(this.sql).all(...this.args) as T[],success:true}}
+}
+class LocalDB {
+  sqlite=new DatabaseSync(":memory:");
+  constructor(){for(const f of readdirSync("drizzle").filter(f=>f.endsWith('.sql')).sort())this.sqlite.exec(readFileSync('drizzle/'+f,'utf8'))}
+  prepare(sql:string){return new Statement(this.sqlite,sql)}
+  async batch(statements:Statement[]){this.sqlite.exec('BEGIN');try{const r=statements.map(s=>s.runNow());this.sqlite.exec('COMMIT');return r}catch(e){this.sqlite.exec('ROLLBACK');throw e}}
+}
+const item:any={id:'item',owner_id:'giver',title:'Grey study chair',description:'Small chair with wooden legs',kind:'offer',category:'furniture',status:'available',area:'Maplewood',condition:'Good',call_opt_in:0};
+const need:any={id:'need',user_id:'recipient',title:'One study chair',description:'A small chair',category:'furniture',area:' maplewood ',status:'open',call_opt_in:0};
+const blank={objectType:'',size:'',color:'',material:'',condition:''};
+async function fixture(){
+  const local=new LocalDB(),db=local as unknown as D1Database,now=Date.now();
+  await local.prepare("INSERT INTO listings(id,owner_id,name,title,description,category,kind,condition,area,pickup,photos,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,'[]','available',?,?)").bind(item.id,item.owner_id,'Gina',item.title,item.description,item.category,item.kind,item.condition,item.area,'Weekend at a public place',now,now).run();
+  await local.prepare("INSERT INTO needs(id,user_id,title,category,area,description,status,created_at,updated_at) VALUES(?,?,?,?,?,?,'open',?,?)").bind(need.id,need.user_id,need.title,need.category,need.area,need.description,now,now).run();
+  return {local,db};
+}
+async function api(db:D1Database,user:string,path:string,method='GET',data:any={}){
+  return communityApi(new Request('https://ayllo.example/api/'+path,{method}),path.split('/'),user,db,{},data);
+}
+test('relevance works without phone consent, rejects different items, areas and size conflicts',()=>{
+  assert.equal(relevance(item,need)?.label,'Strong match');
+  for(const other of [{...item,title:'Green sofa',description:'Large couch'},{...item,area:'Elsewhere'},{...item,status:'reserved'},{...item,owner_id:'recipient'},{...item,category:'food'},{...item,description:'A large chair'}])assert.equal(relevance(other,need),null);
+  assert.equal(relevance(item,{...need,status:'fulfilled'}),null);
+  assert.equal(validAttributes({...blank,color:'<script>'}),null);
+  assert.equal(validAttributes({...blank,objectType:'weapon'}),null);
+  assert.ok(relevance({...item,attributes:JSON.stringify({...blank,color:'grey'})},{...need,attributes:JSON.stringify({...blank,color:'grey'})})?.reason.includes('matching color: grey'));
+});
+test('matches persist, deduplicate, remain private and keep read state on recomputation',async()=>{
+  const {db}=await fixture();await createMatches(db,{listingId:'item'});await createMatches(db,{needId:'need'});
+  const matches=await currentMatches(db,'recipient');assert.equal(matches.length,1);assert.equal(matches[0].read,false);assert.ok(matches[0].reason.includes('same neighborhood'));
+  assert.equal((await currentMatches(db,'stranger')).length,0);
+  assert.equal((await api(db,'stranger','matches/'+matches[0].id,'PATCH',{action:'read'})).status,404);
+  assert.equal((await api(db,'recipient','matches/'+matches[0].id,'PATCH',{action:'read'})).status,200);
+  await createMatches(db,{listingId:'item'});assert.equal((await currentMatches(db,'recipient'))[0].read,true);
+  const serialized=JSON.stringify(matches);for(const secret of ['giver_id','owner_id','recipient_id','phone_cipher'])assert.ok(!serialized.includes(secret));
+});
+test('stale availability, closed needs and edited details remove old alerts immediately',async()=>{
+  const {local,db}=await fixture();await createMatches(db,{needId:'need'});
+  await local.prepare("UPDATE listings SET status='reserved' WHERE id='item'").run();assert.equal((await currentMatches(db,'recipient')).length,0);
+  await local.prepare("UPDATE listings SET status='available' WHERE id='item'").run();
+  await local.prepare("UPDATE needs SET status='fulfilled' WHERE id='need'").run();assert.equal((await currentMatches(db,'recipient')).length,0);
+  await local.prepare("UPDATE needs SET status='open',area='Elsewhere' WHERE id='need'").run();assert.equal((await currentMatches(db,'recipient')).length,0);
+  await local.prepare("UPDATE needs SET area='Maplewood' WHERE id='need'").run();
+  const match=(await currentMatches(db,'recipient'))[0];await api(db,'recipient','matches/'+match.id,'PATCH',{action:'dismiss'});await createMatches(db,{needId:'need'});assert.equal((await currentMatches(db,'recipient')).length,0);
+});
+test('blocking removes matches, releases a mutual reservation, clears private plans and withdraws requests',async()=>{
+  const {local,db}=await fixture();await createMatches(db,{needId:'need'});
+  await local.prepare("INSERT INTO requests(id,listing_id,requester_id,need_id,name,message,created_at,expires_at) VALUES('req','item','recipient','need','Maya','Saturday works',1,9999999999999)").run();
+  await local.prepare("UPDATE listings SET status='reserved',recipient_id='recipient',recipient_need_id='need',handoff_notes='private address' WHERE id='item'").run();
+  await local.prepare("UPDATE needs SET status='reserved',reserved_listing_id='item' WHERE id='need'").run();
+  const result=await api(db,'giver','safety','POST',{action:'block',targetType:'request',targetId:'req'});assert.equal(result.status,200);
+  assert.ok(await areBlocked(db,'giver','recipient'));assert.ok(await areBlocked(db,'recipient','giver'));
+  assert.equal((await currentMatches(db,'recipient')).length,0);
+  const listing=await local.prepare("SELECT * FROM listings WHERE id='item'").first<any>();assert.equal(listing.status,'available');assert.equal(listing.handoff_notes,null);assert.equal(listing.recipient_id,null);
+  assert.equal((await local.prepare("SELECT status FROM needs WHERE id='need'").first<any>()).status,'open');
+  assert.equal((await local.prepare("SELECT withdrawn FROM requests WHERE id='req'").first<any>()).withdrawn,1);
+  const blocks:any=await (await api(db,'giver','safety')).json();assert.equal(blocks.blocks.length,1);assert.ok(!JSON.stringify(blocks).includes('blocked_id'));
+  assert.equal((await api(db,'stranger','safety/'+blocks.blocks[0].id,'PATCH')).status,404);
+  assert.equal((await api(db,'giver','safety/'+blocks.blocks[0].id,'PATCH')).status,200);assert.equal(await areBlocked(db,'giver','recipient'),false);
+});
+test('reports authorize the target and do not expose reports to other users',async()=>{
+  const {db,local}=await fixture();
+  assert.equal((await api(db,'stranger','safety','POST',{action:'report',targetType:'request',targetId:'missing',reason:'spam'})).status,404);
+  for(let n=0;n<2;n++)assert.equal((await api(db,'recipient','safety','POST',{action:'report',targetType:'listing',targetId:'item',reason:'misleading',details:'Wrong dimensions'})).status,200);
+  assert.equal((await local.prepare('SELECT count(*) AS count FROM reports').first<any>()).count,1);
+  assert.deepEqual(await (await api(db,'stranger','safety')).json(),{blocks:[]});
+});
+test('provider suggestions are disabled by default and fail safely without making a fake success',async()=>{
+  let calls=0;const fetcher:any=async()=>{calls++;return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({...blank,objectType:'chair',color:'grey'})}]}]})};
+  assert.equal(await suggestAttributes({},'Chair','Grey chair',undefined,fetcher),null);assert.equal(calls,0);
+  const env={AI_MATCHING_ENABLED:'true',OPENAI_API_KEY:'unit-test-not-real'};
+  assert.equal((await suggestAttributes(env,'Chair','Grey chair',undefined,fetcher))?.color,'grey');assert.equal(calls,1);
+  assert.equal(await suggestAttributes(env,'Chair','Grey chair',undefined,(async()=>Response.json({error:'rate limited'},{status:429})) as any),null);
+  assert.equal(await suggestAttributes(env,'Chair','Grey chair',undefined,(async()=>{throw new Error('timeout')}) as any),null);
+  assert.equal(await suggestAttributes(env,'Chair','Grey chair',undefined,(async()=>Response.json({output:[{content:[{type:'output_text',text:'{"objectType":"weapon"}'}]}]})) as any),null);
+});
+test('AI endpoint defaults to unavailable; need detail updates enforce ownership and invalidate old matches',async()=>{
+  const {db}=await fixture();assert.deepEqual(await (await api(db,'recipient','enrichment','POST',{})).json(),{available:false,attributes:null,message:'AI suggestions are not connected. You can enter matching details yourself; text matching still works.'});
+  const data={action:'details',area:'Maplewood',description:'A small chair',attributes:{...blank,objectType:'chair'}};
+  assert.equal((await api(db,'stranger','needs/need','PATCH',data)).status,409);
+  assert.equal((await api(db,'recipient','needs/need','PATCH',data)).status,200);assert.equal((await currentMatches(db,'recipient')).length,1);
+  await api(db,'recipient','needs/need','PATCH',{...data,area:'Elsewhere'});assert.equal((await currentMatches(db,'recipient')).length,0);
+});
+test('trial verification rejects other numbers before provider access, and only approved checks verify',async()=>{
+  const {local,db}=await fixture();let sends=0;
+  const key=Buffer.alloc(32,7).toString('base64');
+  const env={VOICE_VERIFICATION_ENABLED:'true',VOICE_CALLS_ENABLED:'false',VOICE_MODE:'test',TWILIO_TRIAL_MODE:'true',VOICE_TEST_NUMBERS:'+12125550102,+12125550103',PHONE_ENCRYPTION_KEY:key,TWILIO_ACCOUNT_SID:'unit-account',TWILIO_AUTH_TOKEN:'unit-token',TWILIO_VERIFY_SERVICE_SID:'unit-service'};
+  const user={userId:'recipient',displayName:'Maya',fullName:'Maya'};
+  const provider={async start(number:string){sends++;assert.equal(number,'+12125550102')},async check(_number:string,code:string){return code==='123456'}};
+  const invoke=(action:string,payload:any)=>voiceApi(new Request('https://ayllo.example/api/voice/'+action,{method:'POST'}),['voice',action],user,db,env,payload,provider);
+  assert.equal((await invoke('verification',{phone:'+12125550999',firstName:'Maya',verificationConsent:true})).status,403);assert.equal(sends,0);
+  assert.equal((await invoke('verification',{phone:'+12125550102',firstName:'Maya',verificationConsent:false})).status,400);assert.equal(sends,0);
+  assert.equal((await invoke('verification',{phone:'+12125550102',firstName:'Maya',verificationConsent:true})).status,200);assert.equal(sends,1);
+  assert.equal((await invoke('verification',{phone:'+12125550102',firstName:'Maya',verificationConsent:true})).status,429);assert.equal(sends,1);
+  assert.equal((await invoke('verification-check',{code:'000000'})).status,400);
+  assert.equal((await local.prepare("SELECT verified_at FROM phone_profiles WHERE user_id='recipient'").first<any>()).verified_at,null);
+  assert.equal((await invoke('verification-check',{code:'123456'})).status,200);
+  const profile=await local.prepare("SELECT * FROM phone_profiles WHERE user_id='recipient'").first<any>();assert.ok(profile.verified_at);assert.equal(profile.paused,1);assert.equal(await unseal(profile.phone_cipher,key),'+12125550102');
+});
+test('Twilio adapter uses the environment service and safe structured errors',async()=>{
+  const env={VOICE_VERIFICATION_ENABLED:'true',PHONE_ENCRYPTION_KEY:'unit-key',TWILIO_ACCOUNT_SID:'unit-account',TWILIO_AUTH_TOKEN:'unit-token',TWILIO_VERIFY_SERVICE_SID:'VA-trial-service'};
+  const captured:any[]=[];
+  const twilio=new TwilioVerify(env,(async(url:any,options:any)=>{captured.push({url,options});return Response.json({status:url.endsWith('VerificationCheck')?'approved':'pending'})}) as any);
+  await twilio.start('+12125550102');assert.ok(await twilio.check('+12125550102','123456'));
+  assert.equal(captured[0].url,'https://verify.twilio.com/v2/Services/VA-trial-service/Verifications');
+  assert.equal(captured[0].options.headers.Authorization,'Basic '+btoa('unit-account:unit-token'));
+  assert.equal(captured[0].options.body.get('Channel'),'sms');assert.equal(captured[1].options.body.get('Code'),'123456');
+  for(const [code,status,word] of [[21608,403,'trial'],[20003,503,'credentials'],[60203,429,'limit'],[20404,400,'expired']] as const){
+    const failure=verificationFailure(new VerificationError(code,400),code===20404);assert.equal(failure.status,status);assert.ok(failure.message.includes(word));
+  }
+  const errorProvider=new TwilioVerify(env,(async()=>Response.json({code:21608,message:'Private provider response with a phone number'},{status:400})) as any);
+  await assert.rejects(errorProvider.start('+12125550102'),e=>e instanceof VerificationError&&e.code===21608&&!e.message.includes('Private'));
+});

@@ -13,6 +13,7 @@
    const data=await state(),p=data.profile,c=data.config;
    show(header('A friendly call. Your choice.','Ayllo can call about a matching item and, with a clear yes, connect you to its giver.')+
     '<div class="notice '+(c.enabled?'success':'')+'">'+esc(c.message)+'</div>'+
+    (c.trialMode?'<div class="notice trial-notice"><b>Twilio trial verification</b><br>Only team-approved numbers that are verified in the Twilio account can receive codes. Texts use Twilio’s test template. Codes do not enable automated calls.</div>':'')+
     '<form id="phone-preferences"><label class="field">Your first name<input name="firstName" required maxlength="50" autocomplete="given-name" value="'+esc(p.firstName)+'" placeholder="How should Ayllo greet you?"></label>'+
     '<div class="phone-verification-status">'+(p.verified?icon('check')+'<div><b>Verified number</b><span>'+esc(p.phoneMasked)+'</span></div>':icon('phone')+'<div><b>No verified phone number yet</b><span>Your number never appears on public listings.</span></div>')+'</div>'+
     '<label class="check-field"><input type="checkbox" name="recipientConsent"'+checked(p.recipientConsent)+'><span><b>Call me when something matches my need</b><small>Only for needs where I enable phone introductions.</small></span></label>'+

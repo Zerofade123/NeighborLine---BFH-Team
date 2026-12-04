@@ -1,22 +1,38 @@
 # Ayllo — BFH Team
 
+Post what your home needs, once.
+Ayllo keeps suitable furniture and household items in your match inbox, with a reason.
+Neighbors choose a recipient, agree on pickup privately, and give useful things a second home.
+
 [Open the public app](https://neighborline-community-gaoussou.gaoussou-keita441104.chatgpt.site)
 
-A public community-sharing app with a photo-led frontend. Built from the maintained Sites Vinext starter, with TypeScript API routes, D1 records, R2 photos, and dispatch-owned ChatGPT sign-in.
+## What is live, what needs configuration
 
-## User flow
+- **Live:** furniture and household posts, camera/photos, posted needs, persistent in-app matches and unread counts, match reasons, requests, atomic reservations, private pickup plans, owner-confirmed completion, reporting and account blocking. Sign-in uses ChatGPT; anonymous visitors can browse.
+- **Optional provider integration:** AI photo/text suggestions use a backend OpenAI adapter and require an API key plus an explicit enable switch. Users must check suggested attributes. Without the provider, editable details and deterministic text matching work normally.
+- **Twilio verification:** backend send/check endpoints and trial errors are wired. Credentials belong only in encrypted Site runtime variables or ignored local .dev.vars. The supplied credentials failed a read-only authentication check; verification stays OFF until corrected. No real SMS delivery is claimed.
+- **Calls:** Vapi integration remains OFF. “Try a simulated call” is an explicitly labeled example that never dials. Verification does not activate calls.
+- **Phase 2:** food, funding/payments, notification SMS, translations, approximate-distance matching and independent call-queue recovery. Funding and other legacy records remain intact but their demo entry points are hidden.
 
-Anyone can browse. Sign in to photograph an item or choose up to four photos, add a clear title, category, condition, first name, neighborhood and pickup notes, preview, and publish. The same listing appears in the main feed and the Freshly shared strip during its first 24 hours. The item remains in the main feed after the strip expires.
+## A two-person demo
 
-Interest requests do not reserve an item. The owner accepts exactly one request with an atomic conditional database update. Reserved items immediately leave the public feed. The owner can save a private pickup plan, visible only to the owner and accepted recipient. Releasing a reservation clears the private plan and returns the item to browsing. After the handoff the owner marks it given; it stays in history and is excluded from public queries. Open boards refresh every 15 seconds, on focus, and after a mutation. Server-side checks always prevent requesting a reserved or given item even if a visitor has stale UI.
+1. Sign in and post a need: “A small study chair”, neighborhood “Maplewood”, description “A small grey chair”. No photo or phone is required.
+2. A second account posts an actual chair photo with the same neighborhood and useful details. No phone preference is required.
+3. The recipient opens **My matches**, reads why it fits, and sends a request using that same need. A match does not reserve inventory.
+4. The giver accepts. The item leaves the feed and match inbox immediately; other approvals for the same need are blocked. Save a private pickup plan with a mutually agreed daytime public meeting spot.
+5. After the handoff, the giver marks it given. Keep the record in history. “I got this elsewhere” closes a need and prevents late approvals.
 
-## Photos and camera
+Matches are persisted during posting/reopening; the recipient does not need an open browser. In-app refresh runs every 15 seconds and on focus. **Check again** recomputes matches for existing open needs. Neighborhood comparison normalizes case, spacing and punctuation; it does not infer distance or adjacency. Relevance labels are not probabilities. Confirmed attributes support scoring, but unknown or unprovided details are never guaranteed.
 
-Choose JPG, PNG, or WebP photos up to 8 MB each, maximum four. The browser resizes to 1400px and encodes JPEG before uploading, discarding embedded metadata. Take a photo uses an explicitly requested camera stream with no audio, prefers the rear camera, and stops tracks on capture, close, tab hiding or navigation. A native capture input is used when the browser camera API is unavailable. Camera permission and a working camera are required; ordinary file selection remains available. Draft previews can be explored anonymously; publishing requires sign-in. Unpublished reviewed drafts and bookmarks are stored only on the device. Published records and images are shared.
+## Privacy and trust limits
 
-## Included and deferred
+Only the recipient can read or dismiss their match alerts. Availability, open-need status, temporary holds and blocks are rechecked when reading and accepting. A block is enforced in both directions for signed-in feeds, alerts, requests, approvals and phone eligibility; it releases mutual reservations, clears the private plan and withdraws requests. Unblocking does not restore old requests. Public listings remain accessible anonymously.
 
-Live: photo listings, public feed, new-post strip, authenticated writes, requests, owner-only status updates, private pickup plans, history. Example cards are explicitly labeled and do not represent real people or available inventory. Funding cards are illustrative and only record demo pledges; no money is charged. Live checkout, two-way messaging, moderation/reporting and automated notifications are later work. Optional phone introductions are implemented behind disabled provider switches. See [Phone setup](docs/voice-setup.md) for configuration and live-test requirements.
+Reports are private database records for the project team; this prototype does not have staffed moderation or automated item-safety certification. Do not publish phone numbers or exact addresses in public descriptions; use the private plan for precise pickup arrangements. Handoff completion is owner-confirmed, not two-sided.
+
+## Photos
+
+Choose up to four JPG/PNG/WebP photos, at most 8 MB per original. Browser uploads and camera captures resize to 1400 px and enforce a 1,300,000-character processed JPEG data-URL cap per photo. Four processed photos fit below the 6,000,000-byte server body limit with room for listing details. Camera streams use no microphone and stop on capture, closing, hiding the page or navigation. Authenticated published photos are public; unpublished drafts stay on the device.
 
 ## Development
 
@@ -27,6 +43,8 @@ npm ci
 npm run build
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_sleepy_millenium_guard.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_unknown_vin_gonzales.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_sad_molten_man.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0003_noisy_ironclad.sql
 npm run dev
 ```
 
@@ -38,22 +56,17 @@ Open the URL printed by the dev server. Local Sign in with ChatGPT simulates a t
 
 D1 migrations and Drizzle metadata are in drizzle/. Do not replay already applied migrations. The public Site identity is preserved in .openai/hosting.json.
 
-## Example photo sources
 
-Photographs from Unsplash, stored under public/images. These are illustrative stock photos, not photos of actual platform users or donated inventory.
+## Verification
 
-- Friends: https://images.unsplash.com/photo-1529156069898-49953e39b3ac
-- Chair: https://images.unsplash.com/photo-1598300042247-d088f8ab3a91
-- Sofa: https://images.unsplash.com/photo-1555041469-a586c61ea9bc
-- Books: https://images.unsplash.com/photo-1544947950-fa07a98d237f
-- Clothing: https://images.unsplash.com/photo-1489987707025-afc232f7ea0f
-- Garden: https://images.unsplash.com/photo-1416879595882-3373a0480b5b
-- Food: https://images.unsplash.com/photo-1542838132-92c53300491e
+Run npm run check, npx tsc --noEmit, npm run test:community and npm run test:voice. Against a **local built Worker only**, run python tests/status-flow.py http://127.0.0.1:8787 and python tests/community-flow.py http://127.0.0.1:8787. These integration tests create local test data and must not target production. Provider tests use fakes; they do not send SMS, place calls or consume AI credits.
 
-## Related requests and duplicate fulfillment
+The tests cover private/deduplicated alerts, relevance conflicts, stale matches, four near-limit photo uploads, competing reservations, fulfillment elsewhere, blocking and report access. All applied migrations are immutable; add a new migration for schema changes.
 
-Recipients explicitly group alternative donor requests under one need, such as One study chair. A category alone does not identify a duplicate need. Requests expire after 48 hours and can be withdrawn. Acceptance uses a D1 transaction: the item must be available, the exact request must still be active, and its need must still be open. Reserving one item marks the need reserved, blocking all other donor approvals for that need. Confirmed handoff marks the need fulfilled. I got this elsewhere closes the need and releases any existing reservation. Reopening a closed need leaves old requests withdrawn; recipients must send fresh requests. Owners can still review old requests, but cannot approve withdrawn, expired, already covered or fulfilled needs.
+## Teammate handoff
 
-## Phone introductions
+Read [Provider configuration and acceptance checks](docs/provider-handoff.md), [Twilio testing](docs/twilio-verification.md) and [Phone integration details](docs/voice-setup.md). No real credentials belong in this repository. Keep calls off until the agreed real-device tests pass.
 
-The interface now includes private verified-phone settings, per-item and per-need opt-ins, call progress, and a no-call simulation. Vapi/Twilio integration, temporary holds and guarded transfers are implemented but stay disabled until credentials and agreed real-phone tests are ready. Matching uses conservative category/neighborhood/detail rules; the AI handles the phone conversation. Run `npm run test:voice` for isolated tests that place no calls. Read [the phone setup guide](docs/voice-setup.md) before enabling anything.
+Authored frontend files live in frontend/. public/app.js, public/voice.js, public/community.js and public/styles.css are generated copies retained in Git for source compatibility; edit frontend/ and run the build. Keep the Ayllo visible name. Existing repository URL, Site URL and browser-storage keys remain stable to preserve links and saved drafts.
+
+Example photos: Unsplash. Examples are clearly labeled and never create real alerts or reservations.

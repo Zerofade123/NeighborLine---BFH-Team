@@ -11,6 +11,7 @@ export const listings = sqliteTable("listings", {
  condition: text("condition").notNull(),
  area: text("area").notNull(),
  pickup: text("pickup").notNull(),
+ attributes: text("attributes").notNull().default("{}"),
  callOptIn: integer("call_opt_in").notNull().default(0),
  photos: text("photos").notNull().default("[]"),
  status: text("status").notNull().default("available"),
@@ -32,6 +33,7 @@ export const needs = sqliteTable("needs", {
  category:text("category").notNull(),
  area:text("area").notNull().default(""),
  description:text("description").notNull().default(""),
+ attributes:text("attributes").notNull().default("{}"),
  callOptIn:integer("call_opt_in").notNull().default(0),
  sourceListingId:text("source_listing_id"),
  status:text("status").notNull().default("open"),
@@ -101,3 +103,8 @@ export const callJobs = sqliteTable("call_jobs", {
  index("call_jobs_dispatch").on(t.status,t.score,t.createdAt),
  index("call_jobs_recipient").on(t.recipientId,t.createdAt)
 ]);
+
+export const needMatches=sqliteTable('need_matches',{id:text('id').primaryKey(),listingId:text('listing_id').notNull().references(()=>listings.id),needId:text('need_id').notNull().references(()=>needs.id),recipientId:text('recipient_id').notNull(),score:integer('score').notNull(),reason:text('reason').notNull(),readAt:integer('read_at'),dismissedAt:integer('dismissed_at'),createdAt:integer('created_at').notNull(),updatedAt:integer('updated_at').notNull()},t=>[uniqueIndex('need_matches_pair').on(t.listingId,t.needId),index('need_matches_recipient').on(t.recipientId,t.createdAt)]);
+export const userBlocks=sqliteTable('user_blocks',{id:text('id').primaryKey(),blockerId:text('blocker_id').notNull(),blockedId:text('blocked_id').notNull(),label:text('label').notNull(),createdAt:integer('created_at').notNull()},t=>[uniqueIndex('user_blocks_pair').on(t.blockerId,t.blockedId),index('user_blocks_reverse').on(t.blockedId,t.blockerId)]);
+export const reports=sqliteTable('reports',{id:text('id').primaryKey(),reporterId:text('reporter_id').notNull(),targetType:text('target_type').notNull(),targetId:text('target_id').notNull(),reason:text('reason').notNull(),details:text('details').notNull(),createdAt:integer('created_at').notNull()},t=>[uniqueIndex('reports_duplicate').on(t.reporterId,t.targetType,t.targetId,t.reason)]);
+export const aiUsage=sqliteTable('ai_usage',{id:text('id').primaryKey(),userId:text('user_id').notNull(),day:integer('day').notNull(),count:integer('count').notNull()});

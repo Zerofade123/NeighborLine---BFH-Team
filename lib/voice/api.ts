@@ -1,7 +1,7 @@
 
 import { voiceConfig, type VoiceEnvironment } from "./config.ts";
 import { firstName, maskedPhone, normalizePhone, seal, unseal } from "./privacy.ts";
-import { TwilioVerify } from "./provider.ts";
+import { TwilioVerify, verificationFailure } from "./provider.ts";
 import { VoiceService } from "./service.ts";
 
 export type VoiceUser={userId:string;displayName:string;fullName:string|null};
@@ -10,13 +10,13 @@ export async function canUsePhone(db:D1Database,userId:string,role:"giver"|"reci
  const p=await db.prepare("SELECT * FROM phone_profiles WHERE user_id=?").bind(userId).first<Record<string,any>>();
  return !!p?.verified_at && !!p.phone_cipher && !p.paused && !!p[role+"_consent"];
 }
-export async function voiceApi(request:Request,parts:string[],user:VoiceUser,db:D1Database,env:VoiceEnvironment,payload:Record<string,any>={}){
+export async function voiceApi(request:Request,parts:string[],user:VoiceUser,db:D1Database,env:VoiceEnvironment,payload:Record<string,any>={},verify:Pick<TwilioVerify,"start"|"check">=new TwilioVerify(env)){
  const config=voiceConfig(env),service=new VoiceService(db,env),action=parts[1]||"profile";
  if(action==="profile"&&request.method==="GET"){
   const p=await service.profile(user.userId);
   let phoneMasked="",pendingMasked="";
   try{if(p?.phone_cipher)phoneMasked=maskedPhone(await unseal(p.phone_cipher,env.PHONE_ENCRYPTION_KEY!));if(p?.pending_cipher)pendingMasked=maskedPhone(await unseal(p.pending_cipher,env.PHONE_ENCRYPTION_KEY!))}catch{/* Never expose encrypted values or failure details. */}
-  return json({config:{enabled:config.enabled,verificationReady:config.verificationReady,mode:config.mode,message:config.message},
+  return json({config:{enabled:config.enabled,verificationReady:config.verificationReady,mode:config.mode,trialMode:config.trialMode,message:config.message},
    profile:{firstName:p?.first_name||user.fullName?.split(" ")[0]||"",verified:!!p?.verified_at&&!!phoneMasked,phoneMasked,pendingMasked,hasPending:!!p?.pending_cipher,recipientConsent:!!p?.recipient_consent,giverConsent:!!p?.giver_consent,paused:p?!!p.paused:true}});
  }
  if(action==="profile"&&request.method==="PATCH"){
@@ -30,15 +30,15 @@ export async function voiceApi(request:Request,parts:string[],user:VoiceUser,db:
   if(!config.verificationReady)return json({error:"Phone verification is not connected yet. No text message has been sent."},503);
   const number=normalizePhone(payload.phone),name=firstName(payload.firstName);
   if(!number||!name||payload.verificationConsent!==true)return json({error:"Enter your first name and a phone number with country code, and agree to receive one verification text."},400);
-  if(config.mode==="test"&&!config.testNumbers.includes(number))return json({error:"This deployment only verifies agreed test numbers while it is in test mode."},403);
+  if((config.mode==="test"||config.trialMode)&&!config.testNumbers.includes(number))return json({error:"This test deployment only texts the two team-approved numbers. Your number must also be verified in the team's Twilio account before testing."},403);
   const now=Date.now(),day=Math.floor(now/86400000);
   await db.prepare("INSERT OR IGNORE INTO phone_profiles(user_id,first_name,updated_at) VALUES(?,?,?)").bind(user.userId,name,now).run();
   const encrypted=await seal(number,env.PHONE_ENCRYPTION_KEY!);
   const quota=await db.prepare("UPDATE phone_profiles SET first_name=?,pending_cipher=?,verification_started_at=?,verification_count=CASE WHEN verification_day=? THEN verification_count+1 ELSE 1 END,verification_day=?,code_attempts=0,paused=1,updated_at=? WHERE user_id=? AND (verification_started_at IS NULL OR verification_started_at<?) AND (verification_day<>? OR verification_count<5)")
    .bind(name,encrypted,now,day,day,now,user.userId,now-60000,day).run();
   if(!quota.meta.changes)return json({error:"Please wait a minute before requesting another code. Verification texts are limited to five per day."},429);
-  try{await new TwilioVerify(env).start(number)}
-  catch{await db.prepare("UPDATE phone_profiles SET pending_cipher=NULL WHERE user_id=? AND pending_cipher=?").bind(user.userId,encrypted).run();return json({error:"The verification service could not confirm sending the code. Your number is not verified."},502)}
+  try{await verify.start(number)}
+  catch(error){const failure=verificationFailure(error);return json({error:failure.message},failure.status)}
   return json({ok:true,phoneMasked:maskedPhone(number)});
  }
  if(action==="verification-check"&&request.method==="POST"){
@@ -49,11 +49,11 @@ export async function voiceApi(request:Request,parts:string[],user:VoiceUser,db:
   const quota=await db.prepare("UPDATE phone_profiles SET code_attempts=code_attempts+1 WHERE user_id=? AND pending_cipher=? AND code_attempts<5").bind(user.userId,p.pending_cipher).run();
   if(!quota.meta.changes)return json({error:"Too many code attempts. Request a new code."},429);
   let approved=false;
-  try{approved=await new TwilioVerify(env).check(await unseal(p.pending_cipher,env.PHONE_ENCRYPTION_KEY!),payload.code)}catch{return json({error:"The verification check could not be completed. Please try again."},502)}
+  try{approved=await verify.check(await unseal(p.pending_cipher,env.PHONE_ENCRYPTION_KEY!),payload.code)}catch(error){const failure=verificationFailure(error,true);return json({error:failure.message},failure.status)}
   if(!approved)return json({error:"That code was not approved. Please check the code and try again."},400);
   const result=await db.prepare("UPDATE phone_profiles SET phone_cipher=pending_cipher,verified_at=?,pending_cipher=NULL,paused=1,updated_at=? WHERE user_id=? AND pending_cipher=?").bind(Date.now(),Date.now(),user.userId,p.pending_cipher).run();
   if(!result.meta.changes)return json({error:"Your verification changed. Request a fresh code."},409);
-  return json({ok:true,message:"Phone verified. Choose your call preferences and switch off Pause calls when you are ready."});
+  return json({ok:true,message:config.enabled?"Phone verified. Calls remain paused until you explicitly enable them.":"Phone verified. Automated calls are still off."});
  }
  if(action==="remove-number"&&request.method==="POST"){
   await db.prepare("UPDATE phone_profiles SET phone_cipher=NULL,pending_cipher=NULL,verified_at=NULL,recipient_consent=0,giver_consent=0,paused=1,updated_at=? WHERE user_id=?").bind(Date.now(),user.userId).run();

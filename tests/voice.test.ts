@@ -48,6 +48,14 @@ async function fixture(extraRecipient=false){
 async function started(extra=false){const f=await fixture(extra);await f.service.dispatch(1);const job=await f.local.prepare("SELECT * FROM call_jobs WHERE status IN ('starting','calling','ringing')").first<any>();assert.ok(job);return {...f,job}}
 const state=async(f:Awaited<ReturnType<typeof fixture>>)=>({item:await f.local.prepare("SELECT * FROM listings WHERE id='chair'").first<any>(),need:await f.local.prepare("SELECT * FROM needs WHERE id='need'").first<any>()});
 
+test("blocked users cannot receive calls or approve a stale phone introduction",async()=>{
+ const f=await started();
+ await f.local.prepare("INSERT INTO user_blocks(id,blocker_id,blocked_id,label,created_at) VALUES('block','giver','recipient','Maya',?)").bind(Date.now()).run();
+ assert.equal(await f.service.accept(f.job.id),false);
+ await f.service.dispatch();assert.equal(f.provider.transfers.length,0);
+ assert.equal((await state(f)).item.status,'available');
+});
+
 test("phone validation, authenticated encryption and webhook authentication",async()=>{
  assert.equal(normalizePhone("+1 (212) 555-0102"),"+12125550102");
  for(const value of ["2125550102","+0123456789","https://example.com","<script>",null])assert.equal(normalizePhone(value),null);

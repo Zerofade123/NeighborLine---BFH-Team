@@ -1,1 +1,1 @@
-import {copyFile,mkdir} from 'node:fs/promises'; await mkdir('public',{recursive:true}); for(const file of ['app.js','styles.css','voice.js']) await copyFile('frontend/'+file,'public/'+file); console.log('Synced Ayllo browser assets.');
+import {copyFile,mkdir} from 'node:fs/promises'; await mkdir('public',{recursive:true}); for(const file of ['app.js','styles.css','voice.js','community.js']) await copyFile('frontend/'+file,'public/'+file); console.log('Synced Ayllo browser assets.');

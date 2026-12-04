@@ -1,3 +1,4 @@
+import {areBlocked} from "../community/service.ts";
 
 import { HOLD_MS, MAX_CALL_ATTEMPTS, allowedNumber, voiceConfig, type VoiceEnvironment } from "./config.ts";
 import { firstName, normalizePhone, seal, unseal } from "./privacy.ts";
@@ -11,7 +12,7 @@ export class VoiceService {
  async job(id:string){return this.db.prepare("SELECT * FROM call_jobs WHERE id=?").bind(id).first<Job>()}
  async profile(userId:string){return this.db.prepare("SELECT * FROM phone_profiles WHERE user_id=?").bind(userId).first<Job>()}
  async eligible(job:Job,reserved=false){
-  if(!voiceConfig(this.env).enabled)return null;
+  if(!voiceConfig(this.env).enabled||await areBlocked(this.db,job.giver_id,job.recipient_id))return null;
   const [item,need,giver,recipient]=await Promise.all([
    this.db.prepare("SELECT * FROM listings WHERE id=?").bind(job.listing_id).first<Job>(),
    this.db.prepare("SELECT * FROM needs WHERE id=?").bind(job.need_id).first<Job>(),
@@ -122,8 +123,8 @@ export class VoiceService {
   if(!["starting","calling","ringing"].includes(job.status)||!job.hold_until||job.hold_until<=Date.now()||!(await this.eligible(job)))return false;
   const now=Date.now();
   const results=await this.db.batch([
-   this.db.prepare("UPDATE listings SET status='reserved',recipient_id=?,recipient_need_id=?,updated_at=? WHERE id=? AND owner_id=? AND status='available' AND call_opt_in=1 AND EXISTS(SELECT 1 FROM needs WHERE id=? AND user_id=? AND status='open' AND call_opt_in=1) AND EXISTS(SELECT 1 FROM call_jobs WHERE id=? AND status IN ('starting','calling','ringing') AND hold_until>?) AND EXISTS(SELECT 1 FROM phone_profiles WHERE user_id=? AND recipient_consent=1 AND paused=0 AND verified_at IS NOT NULL) AND EXISTS(SELECT 1 FROM phone_profiles WHERE user_id=? AND giver_consent=1 AND paused=0 AND verified_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM requests WHERE listing_id=? AND need_id=? AND requester_id=? AND withdrawn=1)")
-    .bind(job.recipient_id,job.need_id,now,job.listing_id,job.giver_id,job.need_id,job.recipient_id,job.id,now,job.recipient_id,job.giver_id,job.listing_id,job.need_id,job.recipient_id),
+   this.db.prepare("UPDATE listings SET status='reserved',recipient_id=?,recipient_need_id=?,updated_at=? WHERE id=? AND owner_id=? AND status='available' AND call_opt_in=1 AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=listings.owner_id AND b.blocked_id=?) OR (b.blocker_id=? AND b.blocked_id=listings.owner_id)) AND EXISTS(SELECT 1 FROM needs WHERE id=? AND user_id=? AND status='open' AND call_opt_in=1) AND EXISTS(SELECT 1 FROM call_jobs WHERE id=? AND status IN ('starting','calling','ringing') AND hold_until>?) AND EXISTS(SELECT 1 FROM phone_profiles WHERE user_id=? AND recipient_consent=1 AND paused=0 AND verified_at IS NOT NULL) AND EXISTS(SELECT 1 FROM phone_profiles WHERE user_id=? AND giver_consent=1 AND paused=0 AND verified_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM requests WHERE listing_id=? AND need_id=? AND requester_id=? AND withdrawn=1)")
+    .bind(job.recipient_id,job.need_id,now,job.listing_id,job.giver_id,job.recipient_id,job.recipient_id,job.need_id,job.recipient_id,job.id,now,job.recipient_id,job.giver_id,job.listing_id,job.need_id,job.recipient_id),
    this.db.prepare("UPDATE needs SET status='reserved',reserved_listing_id=?,updated_at=? WHERE id=? AND user_id=? AND status='open' AND EXISTS(SELECT 1 FROM listings WHERE id=? AND status='reserved' AND recipient_id=? AND recipient_need_id=?)")
     .bind(job.listing_id,now,job.need_id,job.recipient_id,job.listing_id,job.recipient_id,job.need_id),
    this.db.prepare("INSERT INTO requests(id,listing_id,requester_id,need_id,name,message,created_at,expires_at,withdrawn) SELECT ?,?,?,?,?,?,?,?,0 WHERE EXISTS(SELECT 1 FROM listings WHERE id=? AND status='reserved' AND recipient_id=? AND recipient_need_id=?) AND EXISTS(SELECT 1 FROM needs WHERE id=? AND status='reserved' AND reserved_listing_id=?) ON CONFLICT(listing_id,requester_id) DO UPDATE SET need_id=excluded.need_id,name=excluded.name,message=excluded.message,created_at=excluded.created_at,expires_at=excluded.expires_at,withdrawn=0")
