@@ -5,7 +5,7 @@ import {readFileSync,readdirSync} from "node:fs";
 import {relevance,validAttributes} from "../lib/community/matching.ts";
 import {createMatches,currentMatches,areBlocked} from "../lib/community/service.ts";
 import {communityApi} from "../lib/community/api.ts";
-import {suggestAttributes,draftRequest} from "../lib/community/enrichment.ts";
+import {suggestAttributes,draftRequest,guideRequest} from "../lib/community/enrichment.ts";
 import {voiceApi} from "../lib/voice/api.ts";
 import {TwilioVerify,VerificationError,verificationFailure} from "../lib/voice/provider.ts";
 import {unseal} from "../lib/voice/privacy.ts";
@@ -142,4 +142,19 @@ test('request writing is text-only, disabled without configuration and validates
   assert.equal(await draftRequest(env,'Small desk',(async()=>{throw new Error('timeout')}) as any),null);
   const {db}=await fixture();const result=await api(db,'recipient','enrichment','POST',{action:'request-draft',notes:'A small desk',consent:true});
   const body:any=await result.json();assert.equal(body.available,false);assert.equal(body.draft,null);assert.ok(body.message.includes('edit and publish'));
+});
+test('live conversation stays off by default and validates facts before allowing a summary',async()=>{
+  let requests=0,captured:any;
+  const fields={item:'a small desk',details:'Flexible on color',area:'',pickup:'',name:'Maya'};
+  const input={answer:'A small desk',question:'What item do you need?',fields,turn:1};
+  const fetcher:any=async(_url:any,options:any)=>{requests++;captured=JSON.parse(options.body);return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({question:'Which neighborhood should we look in?',ready:false,fields})}]}]})};
+  assert.equal(await guideRequest({},input,fetcher),null);assert.equal(requests,0);
+  const env={AI_MATCHING_ENABLED:'true',OPENAI_API_KEY:'unit-test-not-real'};
+  const response=await guideRequest(env,input,fetcher);assert.equal(response?.question,'Which neighborhood should we look in?');assert.equal(response?.ready,false);assert.equal(captured.store,false);assert.ok(!JSON.stringify(captured).includes('input_image'));
+  const fakeOutput=(value:any)=>(async()=>Response.json({output:[{content:[{type:'output_text',text:JSON.stringify(value)}]}]})) as any;
+  assert.equal(await guideRequest(env,input,fakeOutput({question:'Ready',ready:true,fields})),null,'Missing neighborhood must block a summary');
+  assert.equal(await guideRequest(env,input,fakeOutput({question:'Ready',ready:true,fields:{...fields,area:'Maplewood',item:'x'.repeat(91)}})),null);
+  assert.equal((await guideRequest(env,input,fakeOutput({question:'Review your summary',ready:true,fields:{...fields,area:'Maplewood'}})))?.ready,true);
+  assert.equal(await guideRequest(env,input,(async()=>{throw new Error('timeout')}) as any),null);
+  const {db}=await fixture();const result=await api(db,'recipient','enrichment','POST',{action:'request-conversation',...input,consent:true});const body:any=await result.json();assert.equal(body.available,false);assert.equal(body.turn,null);
 });

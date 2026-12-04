@@ -78,5 +78,5 @@
     $('#need-details-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await send('needs/'+need.id,{action:'details',area:e.target.elements.area.value,description:e.target.elements.description.value,attributes:values(e.target)},'PATCH');await openMatches();await refreshBadge()}catch(error){$('#need-details-error').hidden=false;$('#need-details-error').textContent=error.message;b.disabled=false}};
   }
   $('#matches-button').onclick=openMatches;$('#mobile-matches').onclick=openMatches;
-  window.aylloCommunity={refreshBadge,openMatches,enhanceComposer,enhanceDetail,enhanceCorner,bindSafety,safetyButtons,values};
+  window.aylloCommunity={aiReady:()=>aiAvailable,refreshBadge,openMatches,enhanceComposer,enhanceDetail,enhanceCorner,bindSafety,safetyButtons,values};
 })();
