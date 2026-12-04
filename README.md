@@ -1,4 +1,6 @@
-# Neighborline
+# NeighborLine---BFH-Team
+
+[Open the public app](https://neighborline-community-gaoussou.gaoussou-keita441104.chatgpt.site)
 
 A public community-sharing app with a photo-led frontend. Built from the maintained Sites Vinext starter, with TypeScript API routes, D1 records, R2 photos, and dispatch-owned ChatGPT sign-in.
 
@@ -18,7 +20,21 @@ Live: photo listings, public feed, new-post strip, authenticated writes, request
 
 ## Development
 
-Run the Sites dependency installer, then npm run db:generate when schema changes, npm run build, and the documented local D1 migration commands before preview. npm run dev provides local sign-in simulation; production uses platform identity headers. npm start previews the built Worker. npm run check validates frontend JavaScript. npm run build synchronizes frontend/app.js and styles.css into public/. frontend/index.html is served by the root route. Never store credentials in source.
+Requires Node.js 22.13 or newer. From a fresh clone:
+
+```sh
+npm ci
+npm run build
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_sleepy_millenium_guard.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_unknown_vin_gonzales.sql
+npm run dev
+```
+
+Open the URL printed by the dev server. Local Sign in with ChatGPT simulates a test user; production uses platform-owned authentication. Apply each local migration only once. Generate an additional migration with `npm run db:generate` when the schema changes; do not edit applied migrations.
+
+`npm run check` checks browser JavaScript. `npx tsc --noEmit` checks TypeScript. To run the multi-user integration suite, start the built Worker with `npm start -- --port 8787`, then run `python tests/status-flow.py http://127.0.0.1:8787` in another terminal. These tests create local test data and must never target production. They test item ownership, reservations, private pickup details, completion, simultaneous donor approvals, withdrawal, and expiry.
+
+`frontend/` contains the authored interface. The build synchronizes browser assets into `public/`; the root route serves `frontend/index.html`. `app/api/` contains the TypeScript API. `db/` defines the data model and `drizzle/` contains migrations. Hosted deployment uses Sites with D1 and R2; deploying this on another platform requires equivalent storage and authentication integration. Dependencies, local databases, drafts, and runtime credentials are excluded from Git.
 
 D1 migrations and Drizzle metadata are in drizzle/. Do not replay already applied migrations. The public Site identity is preserved in .openai/hosting.json.
 
