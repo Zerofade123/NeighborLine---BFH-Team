@@ -1,0 +1,1 @@
+import {copyFile,mkdir} from 'node:fs/promises'; await mkdir('public',{recursive:true}); for(const file of ['app.js','styles.css']) await copyFile('frontend/'+file,'public/'+file); console.log('Synced Neighborline browser assets.');

@@ -1,21 +1,39 @@
 # Neighborline
 
-A frontend prototype based on the supplied architecture diagram. Run `npm start`, then open http://localhost:4173. No dependency installation is needed. `npm run check` checks JavaScript syntax.
+A public community-sharing app with a photo-led frontend. Built from the maintained Sites Vinext starter, with TypeScript API routes, D1 records, R2 photos, and dispatch-owned ChatGPT sign-in.
 
-## What works
+## User flow
 
-Responsive community board; category filters and text search; local need posting; item and time offers; bookmarks; funding pledges; activity history; narrated project explanation. Content labeled illustrative is sample data. Posts, offers, bookmarks and pledges are stored only in this browser. Accounts, real payments, offer acceptance and pickup coordination require the next backend phase. No card details are requested. Demo pledges do not change illustrative funding totals.
+Anyone can browse. Sign in to photograph an item or choose up to four photos, add a clear title, category, condition, first name, neighborhood and pickup notes, preview, and publish. The same listing appears in the main feed and the Freshly shared strip during its first 24 hours. The item remains in the main feed after the strip expires.
 
-## Reading the architecture
+Interest requests do not reserve an item. The owner accepts exactly one request with an atomic conditional database update. Reserved items immediately leave the public feed. The owner can save a private pickup plan, visible only to the owner and accepted recipient. Releasing a reservation clears the private plan and returns the item to browsing. After the handoff the owner marks it given; it stays in history and is excluded from public queries. Open boards refresh every 15 seconds, on focus, and after a mutation. Server-side checks always prevent requesting a reserved or given item even if a visitor has stale UI.
 
-The original diagram included a voice AI service. At the user's request, phone calling is removed from the product. The simplified flow is: post a need, offer help or pledge funds, accept an offer, arrange pickup or delivery, and mark complete. The web app handles signup, browsing, posts and status. A small backend manages requests, offers, donations and pickup updates. A database stores those records. Category and location filters are enough to start; automated matching is optional later.
+## Photos and camera
 
-Expand the product with item donations, time and skills, and money for specific needs. Add offer and donation records, payment events, donor history and fulfillment status. A payment redirect is not proof of payment: verify signed provider webhooks on the server, make fulfillment idempotent, and reconcile refunds. Keep pickup details visible only to the relevant authenticated neighbors.
+Choose JPG, PNG, or WebP photos up to 8 MB each, maximum four. The browser resizes to 1400px and encodes JPEG before uploading, discarding embedded metadata. Take a photo uses an explicitly requested camera stream with no audio, prefers the rear camera, and stops tracks on capture, close, tab hiding or navigation. A native capture input is used when the browser camera API is unavailable. Camera permission and a working camera are required; ordinary file selection remains available. Draft previews can be explored anonymously; publishing requires sign-in. Unpublished reviewed drafts and bookmarks are stored only on the device. Published records and images are shared.
 
-## Recommended production stack
+## Included and deferred
 
-TypeScript for frontend and backend, Next.js/React for the application, Supabase PostgreSQL/Auth/Storage for data and identity, and Stripe Checkout for payment collection. No telephony integration is needed. This quick prototype uses standard HTML, CSS and JavaScript to avoid setup delays; it is not already a Next.js application.
+Live: photo listings, public feed, new-post strip, authenticated writes, requests, owner-only status updates, private pickup plans, history. Example cards are explicitly labeled and do not represent real people or available inventory. Funding cards are illustrative and only record demo pledges; no money is charged. Live checkout, two-way messaging, moderation/reporting and automated notifications are later work. No phone calling.
 
-Build the first production release in order: authenticated profiles and access rules; needs and offers; recipient acceptance; pickup or delivery coordination; hosted checkout and verified payment webhooks; fulfillment and donor status. Real payments require a configured payment account, credentials and backend implementation. A complete production system is beyond a ten minute frontend build. The audio overview is an accessibility feature, not a calling service.
+## Development
 
-References: https://nextjs.org/docs/pages/api-reference/config/typescript ; https://supabase.com/docs/guides/database/overview ; https://docs.stripe.com/checkout/fulfillment
+Run the Sites dependency installer, then npm run db:generate when schema changes, npm run build, and the documented local D1 migration commands before preview. npm run dev provides local sign-in simulation; production uses platform identity headers. npm start previews the built Worker. npm run check validates frontend JavaScript. npm run build synchronizes frontend/app.js and styles.css into public/. frontend/index.html is served by the root route. Never store credentials in source.
+
+D1 migrations and Drizzle metadata are in drizzle/. Do not replay already applied migrations. The public Site identity is preserved in .openai/hosting.json.
+
+## Example photo sources
+
+Photographs from Unsplash, stored under public/images. These are illustrative stock photos, not photos of actual platform users or donated inventory.
+
+- Friends: https://images.unsplash.com/photo-1529156069898-49953e39b3ac
+- Chair: https://images.unsplash.com/photo-1598300042247-d088f8ab3a91
+- Sofa: https://images.unsplash.com/photo-1555041469-a586c61ea9bc
+- Books: https://images.unsplash.com/photo-1544947950-fa07a98d237f
+- Clothing: https://images.unsplash.com/photo-1489987707025-afc232f7ea0f
+- Garden: https://images.unsplash.com/photo-1416879595882-3373a0480b5b
+- Food: https://images.unsplash.com/photo-1542838132-92c53300491e
+
+## Related requests and duplicate fulfillment
+
+Recipients explicitly group alternative donor requests under one need, such as One study chair. A category alone does not identify a duplicate need. Requests expire after 48 hours and can be withdrawn. Acceptance uses a D1 transaction: the item must be available, the exact request must still be active, and its need must still be open. Reserving one item marks the need reserved, blocking all other donor approvals for that need. Confirmed handoff marks the need fulfilled. I got this elsewhere closes the need and releases any existing reservation. Reopening a closed need leaves old requests withdrawn; recipients must send fresh requests. Owners can still review old requests, but cannot approve withdrawn, expired, already covered or fulfilled needs.
