@@ -5,7 +5,7 @@ import {readFileSync,readdirSync} from "node:fs";
 import {relevance,validAttributes} from "../lib/community/matching.ts";
 import {createMatches,currentMatches,areBlocked} from "../lib/community/service.ts";
 import {communityApi} from "../lib/community/api.ts";
-import {suggestAttributes} from "../lib/community/enrichment.ts";
+import {suggestAttributes,draftRequest} from "../lib/community/enrichment.ts";
 import {voiceApi} from "../lib/voice/api.ts";
 import {TwilioVerify,VerificationError,verificationFailure} from "../lib/voice/provider.ts";
 import {unseal} from "../lib/voice/privacy.ts";
@@ -130,4 +130,16 @@ test('Twilio adapter uses the environment service and safe structured errors',as
   }
   const errorProvider=new TwilioVerify(env,(async()=>Response.json({code:21608,message:'Private provider response with a phone number'},{status:400})) as any);
   await assert.rejects(errorProvider.start('+12125550102'),e=>e instanceof VerificationError&&e.code===21608&&!e.message.includes('Private'));
+});
+test('request writing is text-only, disabled without configuration and validates its editable output',async()=>{
+  let requests=0,captured:any;
+  const fetcher:any=async(_url:any,options:any)=>{requests++;captured=JSON.parse(options.body);return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({title:'Looking for a small desk',description:'I’m looking for a small desk for studying.'})}]}]})};
+  assert.equal(await draftRequest({},'A small desk',fetcher),null);assert.equal(requests,0);
+  const env={AI_MATCHING_ENABLED:'true',OPENAI_API_KEY:'unit-test-not-real'};
+  const draft=await draftRequest(env,'I need a small desk for studying.',fetcher);assert.equal(draft?.title,'Looking for a small desk');
+  assert.equal(captured.store,false);assert.ok(!JSON.stringify(captured).includes('input_image'));assert.equal(JSON.parse(captured.input).notes,'I need a small desk for studying.');
+  assert.equal(await draftRequest(env,'Small desk',(async()=>Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({title:'x'.repeat(91),description:'Desk'})}]}]})) as any),null);
+  assert.equal(await draftRequest(env,'Small desk',(async()=>{throw new Error('timeout')}) as any),null);
+  const {db}=await fixture();const result=await api(db,'recipient','enrichment','POST',{action:'request-draft',notes:'A small desk',consent:true});
+  const body:any=await result.json();assert.equal(body.available,false);assert.equal(body.draft,null);assert.ok(body.message.includes('edit and publish'));
 });

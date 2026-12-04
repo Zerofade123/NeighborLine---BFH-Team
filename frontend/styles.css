@@ -69,3 +69,22 @@ dialog{width:min(710px,calc(100% - 30px));max-height:92vh;overflow:auto;border:1
 .posting-actions{display:flex;align-items:center;gap:.65rem;flex-shrink:0}.posting-actions .button{white-space:nowrap}.hero-browse-link{display:inline-flex;margin-top:1rem}.site-header{flex-wrap:wrap;height:auto;min-height:103px;padding-top:1.1rem;padding-bottom:1.1rem}
 @media(min-width:761px) and (max-width:1100px){.site-header{gap:1rem}.site-header nav{gap:1rem}.posting-actions .button{padding:.7rem .85rem}}
 @media(max-width:760px){.site-header{min-height:0;row-gap:1rem;justify-content:space-between}.site-header nav{display:flex!important;margin-left:auto}.site-header nav a,.site-header nav #my-listings{display:none}.site-header .posting-actions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:.65rem}.posting-actions .button{justify-content:center;padding:.8rem .5rem;font-size:.94rem;min-height:46px}.hero-actions{display:grid;grid-template-columns:1fr 1fr}.hero-actions .button{font-size:.94rem;padding:.8rem .5rem;min-height:46px}.hero-browse-link{font-size:.94rem}}
+/* Requesting starts with a description, never an item photo. */
+.request-description{min-height:170px!important;line-height:1.7!important}
+.request-assist{padding:1.3rem;background:#edf0e7;border:1px solid #dce3d3;border-radius:.9rem;margin:0 0 1.3rem}
+.request-assist-heading{display:flex;align-items:flex-start;gap:.85rem}
+.request-assist-heading>span{display:grid;place-items:center;width:2.6rem;height:2.6rem;flex-shrink:0;border-radius:50%;background:#dfe7d6;color:#496044}
+.request-assist-heading svg{width:1.3rem;height:1.3rem}
+.request-assist h3{font-size:1.3rem;letter-spacing:-.035em;margin:0 0 .4rem}
+.request-assist-heading p{font-size:.94rem;line-height:1.6;margin:0}
+.request-assist .check-field{margin-top:1.1rem}
+.request-assist .check-field[hidden]{display:none}
+.request-assist-actions{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1rem}
+.request-assist-actions [hidden]{display:none}
+.request-assist-status,.request-writer-note{font-size:.875rem;line-height:1.65;color:#635d51;margin:.7rem 0 0}
+.request-writer{padding:.2rem 0 1.4rem}
+.request-writer [role=status]{font-size:.94rem;line-height:1.6}
+.request-assist button,.request-writer button{font-size:.94rem;min-height:44px}
+@media(max-width:760px){.request-assist{padding:1rem}.request-assist .check-field small{font-size:.875rem}.request-assist-heading{gap:.65rem}}
+
+.request-assist:has(.request-dictation-options){padding:.9rem 1.1rem}.request-dictation-options summary{display:flex;align-items:center;gap:.8rem;cursor:pointer;list-style:none;font-weight:600}.request-dictation-options summary::-webkit-details-marker{display:none}.request-dictation-options summary>span:first-child{display:grid;place-items:center;background:#dfe7d6;border-radius:50%;width:2.5rem;height:2.5rem;flex-shrink:0}.request-dictation-options summary svg{width:1.2rem;height:1.2rem}.request-dictation-options summary small{display:block;font-weight:400;font-size:.875rem;color:#635d51}.request-dictation-options>p{font-size:.94rem;line-height:1.6;margin-top:1rem}

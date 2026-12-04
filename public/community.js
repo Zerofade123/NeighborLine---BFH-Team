@@ -39,9 +39,9 @@
   function enhanceComposer(mode,draft) {
     const form=$('#listing-form');if(!form)return;
     const section=document.createElement('section');section.className='matching-section';
-    section.innerHTML=fields(draft.attributes||{})+'<div class="ai-suggestion"><button type="button" class="text-button" id="ai-details" '+(!aiAvailable?'disabled':'')+'>Suggest details with AI</button><small>'+(aiAvailable?'Optional: sends your title, description and cover photo to OpenAI. Check and edit the suggestions before publishing.':'Photo AI is awaiting provider configuration. Your description and the details above already support matching.')+'</small><p id="ai-result" role="status"></p></div>';
+    section.innerHTML=fields(draft.attributes||{})+(mode==='request'?'':'<div class="ai-suggestion"><button type="button" class="text-button" id="ai-details" '+(!aiAvailable?'disabled':'')+'>Suggest details with AI</button><small>'+(aiAvailable?'Optional: sends your title, description and cover photo to OpenAI. Check and edit the suggestions before publishing.':'Photo AI is awaiting provider configuration. Your description and the details above already support matching.')+'</small><p id="ai-result" role="status"></p></div>');
     form.querySelector('.form-actions').before(section);
-    $('#ai-details').onclick=async()=>{
+    if($('#ai-details'))$('#ai-details').onclick=async()=>{
       const b=$('#ai-details');b.disabled=true;$('#ai-result').textContent='Looking at the item details…';
       try{const data=await send('enrichment',{title:form.elements.title.value,description:form.elements.description.value,photo:draftPhotos[0],consent:true});$('#ai-result').textContent=data.message;if(data.attributes){for(const k of Object.keys(blank))form.elements['match_'+k].value=data.attributes[k];form.querySelector('.matching-details').open=true}}
       catch(error){$('#ai-result').textContent=error.message}finally{b.disabled=false}

@@ -1,5 +1,5 @@
 import { areBlocked, currentMatches, createMatches } from "./service.ts";
-import { aiReady, suggestAttributes, type MatchingEnvironment } from "./enrichment.ts";
+import { aiReady, suggestAttributes, draftRequest, type MatchingEnvironment } from "./enrichment.ts";
 import { validAttributes } from "./matching.ts";
 
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
@@ -28,6 +28,16 @@ export async function communityApi(request:Request,parts:string[],userId:string,
     await createMatches(db,{needId:parts[1]});return json({ok:true});
   }
   if(parts[0]==="enrichment"&&method==="POST"){
+    if(data.action==="request-draft"){
+      if(!aiReady(env))return json({available:false,draft:null,message:"AI writing is not connected yet. Your own description is ready to edit and publish."});
+      const notes=clean(data.notes,1500);
+      if(!notes||notes.length<5||data.consent!==true)return json({error:"Describe what you need and agree to send your text for an AI draft."},400);
+      const day=Math.floor(Date.now()/86400000),id=userId+":"+day;
+      const quota=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=count+1 WHERE count<10").bind(id,userId,day).run();
+      if(!quota.meta.changes)return json({error:"AI draft limit reached for today. You can still publish your own description."},429);
+      const draft=await draftRequest(env,notes);
+      return json({available:true,draft,message:draft?"AI draft ready. Check the wording and details before publishing.":"AI writing is unavailable right now. Your original text is unchanged; you can edit and publish it yourself."});
+    }
     if(!aiReady(env))return json({available:false,attributes:null,message:"AI suggestions are not connected. You can enter matching details yourself; text matching still works."});
     const title=clean(data.title,90),description=clean(data.description,1500);
     if(!title||!description||data.consent!==true)return json({error:"Add a title and description and agree to send them and your cover photo for AI suggestions."},400);

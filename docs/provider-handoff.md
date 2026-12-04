@@ -37,3 +37,7 @@ Calls must remain test-only until queue recovery and operational quiet hours are
 - Confirm ordinary browsing and matching work with every external provider disabled.
 
 References: [OpenAI vision](https://developers.openai.com/api/docs/guides/images-vision), [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [Twilio Verify](https://www.twilio.com/docs/verify/api).
+
+## Optional request writing
+
+Request an item is text-first and never sends a photo. In the request form, Help write my request invokes the existing /api/enrichment backend with action request-draft. The same AI_MATCHING_ENABLED, OPENAI_API_KEY and AI_MATCHING_MODEL settings enable this adapter, with the same shared ten-attempt daily allowance and ten-second timeout. The response is strictly an editable title and description. The user must review and explicitly publish. Test a successful draft and provider failure; neither may overwrite newer user edits or invent pickup commitments. Browser dictation is a separate browser capability, not Vapi or an Ayllo API credit feature; it needs its own explicit consent and microphone permission.

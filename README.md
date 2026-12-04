@@ -70,3 +70,11 @@ Read [Provider configuration and acceptance checks](docs/provider-handoff.md), [
 Authored frontend files live in frontend/. public/app.js, public/voice.js, public/community.js and public/styles.css are generated copies retained in Git for source compatibility; edit frontend/ and run the build. Keep the Ayllo visible name. Existing repository URL, Site URL and browser-storage keys remain stable to preserve links and saved drafts.
 
 Example photos: Unsplash. Examples are clearly labeled and never create real alerts or reservations.
+
+## Description-first requests
+
+Request an item has no camera, file upload or condition selector. Describe what you need, add a short title and neighborhood, then review and publish. Pickup preferences are optional. Give an item retains its required photograph. Old saved request drafts do not bring photos into the new request flow.
+
+Optional browser dictation requires a consent checkbox and an explicit start. Your browser may send audio to its speech provider; Ayllo receives text and does not record or store audio. Dictation ends on closing, previewing, page hiding or navigation, and has a one-minute cap. It is not available in every browser; typing always works. Actual speech recognition depends on the browser, microphone permission and recognition service. Tests use fake recognizers.
+
+Help write my request sends only the description to the backend OpenAI adapter after an explicit click. It creates an editable title and description, never publishes, and requires the existing AI_MATCHING_ENABLED switch and OPENAI_API_KEY. Both AI features share the daily usage limit. AI is not enabled in this deployment. Provider failures preserve the original text. Run npm run test:request for dictation lifecycle checks.
