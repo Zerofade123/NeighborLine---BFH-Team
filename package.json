@@ -1,0 +1,1 @@
+{"name":"neighborline","version":"1.0.0","private":true,"description":"Neighborline community giving frontend prototype","scripts":{"start":"node server.mjs","check":"node --check dist/app.js"},"engines":{"node":">=20"}}
