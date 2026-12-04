@@ -1,4 +1,4 @@
-# NeighborLine---BFH-Team
+# Ayllo — BFH Team
 
 [Open the public app](https://neighborline-community-gaoussou.gaoussou-keita441104.chatgpt.site)
 
@@ -16,7 +16,7 @@ Choose JPG, PNG, or WebP photos up to 8 MB each, maximum four. The browser resiz
 
 ## Included and deferred
 
-Live: photo listings, public feed, new-post strip, authenticated writes, requests, owner-only status updates, private pickup plans, history. Example cards are explicitly labeled and do not represent real people or available inventory. Funding cards are illustrative and only record demo pledges; no money is charged. Live checkout, two-way messaging, moderation/reporting and automated notifications are later work. No phone calling.
+Live: photo listings, public feed, new-post strip, authenticated writes, requests, owner-only status updates, private pickup plans, history. Example cards are explicitly labeled and do not represent real people or available inventory. Funding cards are illustrative and only record demo pledges; no money is charged. Live checkout, two-way messaging, moderation/reporting and automated notifications are later work. Optional phone introductions are implemented behind disabled provider switches. See [Phone setup](docs/voice-setup.md) for configuration and live-test requirements.
 
 ## Development
 
@@ -53,3 +53,7 @@ Photographs from Unsplash, stored under public/images. These are illustrative st
 ## Related requests and duplicate fulfillment
 
 Recipients explicitly group alternative donor requests under one need, such as One study chair. A category alone does not identify a duplicate need. Requests expire after 48 hours and can be withdrawn. Acceptance uses a D1 transaction: the item must be available, the exact request must still be active, and its need must still be open. Reserving one item marks the need reserved, blocking all other donor approvals for that need. Confirmed handoff marks the need fulfilled. I got this elsewhere closes the need and releases any existing reservation. Reopening a closed need leaves old requests withdrawn; recipients must send fresh requests. Owners can still review old requests, but cannot approve withdrawn, expired, already covered or fulfilled needs.
+
+## Phone introductions
+
+The interface now includes private verified-phone settings, per-item and per-need opt-ins, call progress, and a no-call simulation. Vapi/Twilio integration, temporary holds and guarded transfers are implemented but stay disabled until credentials and agreed real-phone tests are ready. Matching uses conservative category/neighborhood/detail rules; the AI handles the phone conversation. Run `npm run test:voice` for isolated tests that place no calls. Read [the phone setup guide](docs/voice-setup.md) before enabling anything.

@@ -1,0 +1,151 @@
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync, readdirSync } from "node:fs";
+import { normalizePhone, seal, unseal, validWebhookAuthorization } from "../lib/voice/privacy.ts";
+import { voiceConfig, type VoiceEnvironment } from "../lib/voice/config.ts";
+import { rankedMatches } from "../lib/voice/matching.ts";
+import { ProviderError, safeControlUrl, TwilioVerify, VapiProvider, type VoiceProvider, type CallInput } from "../lib/voice/provider.ts";
+import { VoiceService } from "../lib/voice/service.ts";
+import { voiceWebhook } from "../lib/voice/webhook.ts";
+
+class Statement {
+ database:DatabaseSync;sql:string;values:any[];
+ constructor(database:DatabaseSync,sql:string,values:any[]=[]){this.database=database;this.sql=sql;this.values=values}
+ bind(...values:any[]){return new Statement(this.database,this.sql,values)}
+ runNow(){const result=this.database.prepare(this.sql).run(...this.values);return {success:true,meta:{changes:Number(result.changes)}}}
+ async run(){return this.runNow()}
+ async first<T=any>(){return (this.database.prepare(this.sql).get(...this.values)||null) as T|null}
+ async all<T=any>(){return {results:this.database.prepare(this.sql).all(...this.values) as T[],success:true,meta:{}}}
+}
+class LocalD1 {
+ sqlite:DatabaseSync;
+ constructor(){this.sqlite=new DatabaseSync(":memory:");for(const name of readdirSync("drizzle").filter(x=>x.endsWith(".sql")).sort())this.sqlite.exec(readFileSync("drizzle/"+name,"utf8"))}
+ prepare(sql:string){return new Statement(this.sqlite,sql)}
+ async batch(statements:Statement[]){this.sqlite.exec("BEGIN");try{const values=statements.map(x=>x.runNow());this.sqlite.exec("COMMIT");return values}catch(error){this.sqlite.exec("ROLLBACK");throw error}}
+}
+class FakeProvider implements VoiceProvider {
+ calls:CallInput[]=[];transfers:{id:string;number:string}[]=[];stops:string[]=[];failCreate=false;failTransfer=false;
+ async createCall(input:CallInput){this.calls.push(input);if(this.failCreate)throw new ProviderError(true);return {id:"test-call-"+this.calls.length}}
+ async transfer(id:string,number:string){this.transfers.push({id,number});if(this.failTransfer)throw new ProviderError(true)}
+ async stop(id:string){this.stops.push(id)}
+}
+const key=Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
+const env:VoiceEnvironment={VOICE_CALLS_ENABLED:"true",VOICE_VERIFICATION_ENABLED:"true",VOICE_MODE:"test",VOICE_PUBLIC_URL:"https://ayllo.example",VOICE_TEST_NUMBERS:"+12125550101,+12125550102,+12125550103,+12125550104",PHONE_ENCRYPTION_KEY:key,VAPI_PUBLIC_KEY:"unit-test-public-key",VAPI_API_KEY:"unit-test-api-key",VAPI_ASSISTANT_ID:"unit-test-assistant",VAPI_PHONE_NUMBER_ID:"unit-test-number",VAPI_WEBHOOK_SECRET:"a-long-unit-test-webhook-secret-not-a-real-key",TWILIO_ACCOUNT_SID:"unit-test-account",TWILIO_AUTH_TOKEN:"unit-test-token",TWILIO_VERIFY_SERVICE_SID:"unit-test-service"};
+
+async function fixture(extraRecipient=false){
+ const local=new LocalD1(),db=local as unknown as D1Database,provider=new FakeProvider(),service=new VoiceService(db,env,provider);
+ const now=Date.now();
+ for(const [user,name,number]of [["giver","Gina","+12125550101"],["recipient","Maya","+12125550102"],...(extraRecipient?[["recipient-two","Alex","+12125550103"]]:[])]){
+  await local.prepare("INSERT INTO phone_profiles(user_id,first_name,phone_cipher,verified_at,recipient_consent,giver_consent,paused,updated_at) VALUES(?,?,?,?,1,1,0,?)").bind(user,name,await seal(number,key),now,now).run();
+ }
+ await local.prepare("INSERT INTO listings(id,owner_id,name,title,description,category,kind,condition,area,pickup,photos,status,call_opt_in,created_at,updated_at) VALUES('chair','giver','Gina','Grey study chair','A compact grey chair','furniture','offer','Good','Maplewood','Weekend pickup','[]','available',1,?,?)").bind(now,now).run();
+ await local.prepare("INSERT INTO needs(id,user_id,title,category,area,description,call_opt_in,status,created_at,updated_at) VALUES('need','recipient','One study chair','furniture','Maplewood','A compact chair',1,'open',?,?)").bind(now-1000,now).run();
+ if(extraRecipient)await local.prepare("INSERT INTO needs(id,user_id,title,category,area,description,call_opt_in,status,created_at,updated_at) VALUES('need-two','recipient-two','A study chair','furniture','Maplewood','A compact chair',1,'open',?,?)").bind(now,now).run();
+ return {local,db,provider,service};
+}
+async function started(extra=false){const f=await fixture(extra);await f.service.dispatch(1);const job=await f.local.prepare("SELECT * FROM call_jobs WHERE status IN ('starting','calling','ringing')").first<any>();assert.ok(job);return {...f,job}}
+const state=async(f:Awaited<ReturnType<typeof fixture>>)=>({item:await f.local.prepare("SELECT * FROM listings WHERE id='chair'").first<any>(),need:await f.local.prepare("SELECT * FROM needs WHERE id='need'").first<any>()});
+
+test("phone validation, authenticated encryption and webhook authentication",async()=>{
+ assert.equal(normalizePhone("+1 (212) 555-0102"),"+12125550102");
+ for(const value of ["2125550102","+0123456789","https://example.com","<script>",null])assert.equal(normalizePhone(value),null);
+ const encrypted=await seal("+12125550102",key);assert.ok(!encrypted.includes("12125550102"));assert.equal(await unseal(encrypted,key),"+12125550102");
+ assert.notEqual(await seal("+12125550102",key),encrypted);
+ await assert.rejects(unseal(encrypted,Buffer.alloc(32,4).toString("base64")));
+ assert.equal(await validWebhookAuthorization("Bearer "+env.VAPI_WEBHOOK_SECRET,env.VAPI_WEBHOOK_SECRET),true);
+ assert.equal(await validWebhookAuthorization("Bearer bad",env.VAPI_WEBHOOK_SECRET),false);
+ assert.equal(await validWebhookAuthorization(null,env.VAPI_WEBHOOK_SECRET),false);
+ for(const url of ["http://api.vapi.ai/control","https://vapi.ai.attacker.example/control","https://127.0.0.1/control","https://user:pass@api.vapi.ai/control"])assert.throws(()=>safeControlUrl(url));
+ assert.ok(safeControlUrl("https://api.vapi.ai/call/example/control").startsWith("https:"));
+});
+test("matching respects actual item type, neighborhood, consent and oldest need",()=>{
+ const base:any={id:"l",owner_id:"giver",title:"Grey study chair",description:"A compact chair",category:"furniture",area:"Maplewood",kind:"offer",status:"available",call_opt_in:1,created_at:1};
+ const need:any={id:"n",user_id:"recipient",title:"Study chair",description:"",category:"furniture",area:"maplewood",status:"open",call_opt_in:1,created_at:1};
+ assert.equal(rankedMatches([base],[need]).length,1);
+ assert.equal(rankedMatches([{...base,title:"Green sofa",description:"A large couch"}],[need]).length,0);
+ assert.equal(rankedMatches([base],[{...need,area:"Elsewhere"}]).length,0);
+ assert.equal(rankedMatches([base],[{...need,call_opt_in:0}]).length,0);
+ assert.equal(rankedMatches([base],[{...need,user_id:"giver"}]).length,0);
+ assert.equal(rankedMatches([base],[{...need,id:"later",created_at:10},need])[0].need.id,"n");
+});
+test("no calls or jobs when the live feature switch is off",async()=>{
+ const f=await fixture();const off=new VoiceService(f.db,{...env,VOICE_CALLS_ENABLED:"false"},f.provider);await off.dispatch();
+ assert.equal(f.provider.calls.length,0);assert.equal((await f.local.prepare("SELECT count(*) AS count FROM call_jobs").first<any>()).count,0);
+ assert.equal(voiceConfig({}).enabled,false);
+});
+test("two dispatchers can only claim one recipient for an item",async()=>{
+ const f=await fixture(true);await Promise.all([f.service.dispatch(2),f.service.dispatch(2)]);
+ assert.equal(f.provider.calls.length,1);assert.equal(f.provider.calls[0].firstName,"Maya");
+ const s=await state(f);assert.equal(s.item.status,"available");assert.equal(s.need.status,"open");
+ const held=await f.local.prepare("SELECT count(*) AS count FROM call_jobs WHERE status='calling'").first<any>();assert.equal(held.count,1);
+});
+test("unclear or unconfirmed words do not reserve or transfer",async()=>{
+ const f=await started();
+ assert.equal((await f.service.decision(f.job.id,"unclear",false,"maybe")).status,"clarify");
+ assert.equal((await f.service.decision(f.job.id,"yes",false,"yes")).status,"clarify");
+ assert.equal((await f.service.decision(f.job.id,"yes",true,"yes but actually no")).status,"clarify");
+ assert.equal((await state(f)).item.status,"available");assert.equal(f.provider.transfers.length,0);
+});
+test("decline keeps the need open and advances to the next suitable recipient",async()=>{
+ const f=await started(true);assert.equal((await f.service.decision(f.job.id,"no",true,"no")).status,"declined");
+ assert.equal((await state(f)).need.status,"open");await f.service.dispatch(1);
+ assert.equal(f.provider.calls.length,2);assert.equal(f.provider.calls[1].firstName,"Alex");
+ assert.equal(f.provider.transfers.length,0);
+});
+test("a clear yes reserves atomically and duplicate decisions transfer only once",async()=>{
+ const f=await started();const result=await f.service.decision(f.job.id,"yes",true,"yes, please");
+ assert.equal(result.status,"transferring");const s=await state(f);assert.equal(s.item.status,"reserved");assert.equal(s.need.status,"reserved");
+ assert.equal(s.item.recipient_need_id,"need");assert.equal(f.provider.transfers[0].number,"+12125550101");
+ await f.service.decision(f.job.id,"yes",true,"yes");assert.equal(f.provider.transfers.length,1);
+ assert.equal((await f.local.prepare("SELECT count(*) AS count FROM requests WHERE need_id='need'").first<any>()).count,1);
+ await f.service.ended(f.job.id,"assistant-forwarded-call");assert.equal((await f.service.job(f.job.id))!.status,"pickup_pending");assert.equal((await state(f)).item.status,"reserved");
+});
+test("fulfilled or withdrawn needs block old call approval",async()=>{
+ const f=await started();await f.local.prepare("UPDATE needs SET status='fulfilled' WHERE id='need'").run();
+ assert.equal((await f.service.decision(f.job.id,"yes",true,"yes")).status,"blocked");assert.equal(f.provider.transfers.length,0);assert.equal((await state(f)).item.status,"available");
+ await f.service.reconcile();assert.equal((await f.service.job(f.job.id))!.status,"cancelled");assert.equal(f.provider.stops.length,1);
+ const g=await started();await g.local.prepare("INSERT INTO requests(id,listing_id,requester_id,need_id,name,message,created_at,expires_at,withdrawn) VALUES('withdrawn','chair','recipient','need','Maya','Not needed',?,?,1)").bind(Date.now(),Date.now()+10000).run();
+ assert.equal(await g.service.accept(g.job.id),false);assert.equal((await state(g)).item.status,"available");
+});
+test("expired call holds and paused consent cannot transfer",async()=>{
+ const f=await started();await f.local.prepare("UPDATE call_jobs SET hold_until=0 WHERE id=?").bind(f.job.id).run();assert.equal(await f.service.accept(f.job.id),false);await f.service.reconcile();assert.equal((await f.service.job(f.job.id))!.status,"no_answer");
+ const g=await started();await g.local.prepare("UPDATE phone_profiles SET paused=1 WHERE user_id='recipient'").run();assert.equal(await g.service.accept(g.job.id),false);await g.service.reconcile();assert.equal(g.provider.transfers.length,0);assert.equal(g.provider.stops.length,1);
+});
+test("transfer failure leaves pickup pending without duplicate transfer attempts",async()=>{
+ const f=await started();f.provider.failTransfer=true;assert.equal((await f.service.decision(f.job.id,"yes",true,"yes")).status,"pickup_pending");
+ assert.equal((await state(f)).item.status,"reserved");await f.service.decision(f.job.id,"yes",true,"yes");assert.equal(f.provider.transfers.length,1);
+});
+test("an uncertain outbound result never causes a blind duplicate call",async()=>{
+ const f=await fixture();f.provider.failCreate=true;await f.service.dispatch();assert.equal(f.provider.calls.length,1);
+ const job=await f.local.prepare("SELECT * FROM call_jobs LIMIT 1").first<any>();assert.equal(job.outcome,"provider_result_unknown");
+ await f.service.dispatch();assert.equal(f.provider.calls.length,1);
+ await f.local.prepare("UPDATE call_jobs SET hold_until=0 WHERE id=?").bind(job.id).run();await f.service.reconcile();
+ assert.equal((await f.service.job(job.id))!.outcome,"provider_result_unknown");await assert.rejects(f.service.retry(job.id,"recipient"));assert.equal(f.provider.calls.length,1);
+});
+test("unverified and nonconsenting profiles cannot be called",async()=>{
+ const f=await fixture();await f.local.prepare("UPDATE phone_profiles SET verified_at=NULL WHERE user_id='recipient'").run();await f.service.dispatch();assert.equal(f.provider.calls.length,0);
+ const g=await fixture();await g.local.prepare("UPDATE phone_profiles SET giver_consent=0 WHERE user_id='giver'").run();await g.service.dispatch();assert.equal(g.provider.calls.length,0);
+});
+test("forged and repeated webhook events cannot cause extra transfers",async()=>{
+ const f=await started();const payload={message:{type:"tool-calls",call:{id:f.job.provider_call_id},toolCallList:[{id:"decision-one",function:{name:"ayllo_match_decision",arguments:{decision:"yes",confirmedByRecipient:true,recipientReply:"yes",destination:"+19999999999"}}}]}};
+ const request=(secret:string)=>new Request("https://ayllo.example/api/voice/webhook",{method:"POST",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ assert.equal((await voiceWebhook(request("wrong"),f.db,env,f.provider)).status,401);assert.equal(f.provider.transfers.length,0);
+ const first=await voiceWebhook(request(env.VAPI_WEBHOOK_SECRET!),f.db,env,f.provider);assert.equal(first.status,200);
+ await voiceWebhook(request(env.VAPI_WEBHOOK_SECRET!),f.db,env,f.provider);assert.equal(f.provider.transfers.length,1);assert.equal(f.provider.transfers[0].number,"+12125550101");
+ payload.message.call.id="a-different-call";assert.equal((await voiceWebhook(request(env.VAPI_WEBHOOK_SECRET!),f.db,env,f.provider)).status,404);assert.equal(f.provider.transfers.length,1);
+});
+test("provider adapter keeps authenticated server configuration on the saved assistant",async()=>{
+ const requests:{url:string;body:any}[]=[];
+ const provider=new VapiProvider(env,(async(input:any,init:any)=>{requests.push({url:String(input),body:JSON.parse(init.body)});return Response.json({id:"provider-test",monitor:{controlUrl:"https://api.vapi.ai/call/provider-test/control"}})}) as typeof fetch);
+ await provider.createCall({jobId:"job",recipientNumber:"+12125550102",firstName:"Maya",itemTitle:"Grey chair",description:"A chair",area:"Maplewood"});
+ assert.equal(requests[0].body.assistantId,env.VAPI_ASSISTANT_ID);assert.equal(requests[0].body.server,undefined);assert.equal(requests[0].body.assistantOverrides.server,undefined);
+ assert.equal(requests[0].body.assistantOverrides.variableValues.firstName,"Maya");assert.equal(requests[0].body.customer.number,"+12125550102");
+});
+test("verification adapter uses the provider approval status, with no local bypass",async()=>{
+ const seen:any[]=[];const verify=new TwilioVerify(env,(async(input:any,init:any)=>{seen.push({url:String(input),body:String(init.body)});return Response.json({status:seen.length===1?"pending":"approved"})}) as typeof fetch);
+ await verify.start("+12125550102");assert.equal(await verify.check("+12125550102","123456"),true);
+ assert.ok(seen[0].body.includes("Channel=sms"));assert.ok(seen[1].url.endsWith("/VerificationCheck"));
+ const denied=new TwilioVerify(env,async()=>Response.json({status:"pending"}));assert.equal(await denied.check("+12125550102","000000"),false);
+});

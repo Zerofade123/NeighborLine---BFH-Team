@@ -11,6 +11,7 @@ export const listings = sqliteTable("listings", {
  condition: text("condition").notNull(),
  area: text("area").notNull(),
  pickup: text("pickup").notNull(),
+ callOptIn: integer("call_opt_in").notNull().default(0),
  photos: text("photos").notNull().default("[]"),
  status: text("status").notNull().default("available"),
  recipientId: text("recipient_id"),
@@ -29,6 +30,10 @@ export const needs = sqliteTable("needs", {
  userId:text("user_id").notNull(),
  title:text("title").notNull(),
  category:text("category").notNull(),
+ area:text("area").notNull().default(""),
+ description:text("description").notNull().default(""),
+ callOptIn:integer("call_opt_in").notNull().default(0),
+ sourceListingId:text("source_listing_id"),
  status:text("status").notNull().default("open"),
  reservedListingId:text("reserved_listing_id"),
  createdAt:integer("created_at").notNull(),
@@ -52,3 +57,47 @@ export const pledges = sqliteTable("pledges", {
  amountCents:integer("amount_cents").notNull(),
  createdAt:integer("created_at").notNull()
 });
+
+export const phoneProfiles = sqliteTable("phone_profiles", {
+ userId:text("user_id").primaryKey(),
+ firstName:text("first_name").notNull(),
+ phoneCipher:text("phone_cipher"),
+ verifiedAt:integer("verified_at"),
+ lastCalledAt:integer("last_called_at"),
+ pendingCipher:text("pending_cipher"),
+ verificationStartedAt:integer("verification_started_at"),
+ verificationCount:integer("verification_count").notNull().default(0),
+ verificationDay:integer("verification_day").notNull().default(0),
+ codeAttempts:integer("code_attempts").notNull().default(0),
+ recipientConsent:integer("recipient_consent").notNull().default(0),
+ giverConsent:integer("giver_consent").notNull().default(0),
+ paused:integer("paused").notNull().default(1),
+ consentAt:integer("consent_at"),
+ updatedAt:integer("updated_at").notNull()
+});
+
+export const callJobs = sqliteTable("call_jobs", {
+ id:text("id").primaryKey(),
+ listingId:text("listing_id").notNull().references(()=>listings.id),
+ needId:text("need_id").notNull().references(()=>needs.id),
+ giverId:text("giver_id").notNull(),
+ recipientId:text("recipient_id").notNull(),
+ score:integer("score").notNull(),
+ matchReason:text("match_reason").notNull(),
+ status:text("status").notNull().default("queued"),
+ providerCallId:text("provider_call_id"),
+ controlCipher:text("control_cipher"),
+ attempts:integer("attempts").notNull().default(0),
+ holdUntil:integer("hold_until"),
+ decision:text("decision"),
+ outcome:text("outcome"),
+ transferStartedAt:integer("transfer_started_at"),
+ endedAt:integer("ended_at"),
+ createdAt:integer("created_at").notNull(),
+ updatedAt:integer("updated_at").notNull()
+},t=>[
+ uniqueIndex("call_jobs_pair").on(t.listingId,t.needId),
+ uniqueIndex("call_jobs_provider").on(t.providerCallId),
+ index("call_jobs_dispatch").on(t.status,t.score,t.createdAt),
+ index("call_jobs_recipient").on(t.recipientId,t.createdAt)
+]);
