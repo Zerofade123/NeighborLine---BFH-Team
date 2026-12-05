@@ -1,8 +1,8 @@
 [
-  { "id": "demo-maya", "name": "Maya", "email": "maya@demo.ayllo.test", "area": "Harlem", "radius": 3, "role": "Looking for a study chair and a winter coat" },
-  { "id": "demo-andre", "name": "Andre", "email": "andre@demo.ayllo.test", "area": "Astoria", "radius": 5, "role": "Looking for a bookshelf" },
-  { "id": "demo-gina", "name": "Gina", "email": "gina@demo.ayllo.test", "area": "East Harlem", "radius": 1, "role": "Gives furniture" },
-  { "id": "demo-luis", "name": "Luis", "email": "luis@demo.ayllo.test", "area": "Harlem", "radius": 0, "role": "Gives books and clothing" },
-  { "id": "demo-priya", "name": "Priya", "email": "priya@demo.ayllo.test", "area": "Long Island City", "radius": 3, "role": "Gives plants and kitchen things" },
-  { "id": "demo-sam", "name": "Sam", "email": "sam@demo.ayllo.test", "area": "Park Slope", "radius": 3, "role": "Gives a sofa, asks for kids' books" }
+  { "id": "demo-maya", "name": "Maya", "email": "maya@demo.ayllo.test", "area": "Harlem", "radius": 3, "role": "Looking for a study chair, has a pickup planned" },
+  { "id": "demo-andre", "name": "Andre", "email": "andre@demo.ayllo.test", "area": "Astoria", "radius": 5, "role": "Looking for books to practice English" },
+  { "id": "demo-gina", "name": "Gina", "email": "gina@demo.ayllo.test", "area": "East Harlem", "radius": 1, "role": "Gives a chair" },
+  { "id": "demo-luis", "name": "Luis", "email": "luis@demo.ayllo.test", "area": "Harlem", "radius": 0, "role": "Gives books and T-shirts" },
+  { "id": "demo-priya", "name": "Priya", "email": "priya@demo.ayllo.test", "area": "Long Island City", "radius": 3, "role": "Gives gardening things, asks for a microwave" },
+  { "id": "demo-sam", "name": "Sam", "email": "sam@demo.ayllo.test", "area": "Park Slope", "radius": 3, "role": "Gives a sofa, asks for picture books" }
 ]

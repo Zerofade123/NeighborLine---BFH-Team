@@ -4,13 +4,13 @@ Post what your home needs, once.
 Ayllo keeps suitable items, from phones and coats to furniture, in your match inbox, with a reason. People can ask for anything a neighbor could give away; weapons, tasers, explosives, drugs, medication, alcohol and tobacco are refused by the server.
 Neighbors choose a recipient, agree on pickup privately, and give useful things a second home.
 
-[Open the public app](https://neighborline-community-gaoussou.gaoussou-keita441104.chatgpt.site)
+Ayllo is a Next.js app that runs on Vercel with Supabase (Postgres, Auth and Storage). To put it online, follow [Deploy on Vercel](docs/deploy-vercel.md). To try it on your computer, see [Development](#development).
 
 ## What is live, what needs configuration
 
-- **Live:** posts for any item, My area (neighborhood and travel distance), camera/photos, posted needs, persistent in-app matches and unread counts, match reasons, requests, atomic reservations, private pickup plans, owner-confirmed completion, reporting and account blocking. Sign-in uses ChatGPT; anonymous visitors can browse.
-- **Optional provider integration:** AI photo/text suggestions use a backend OpenAI adapter and require an API key plus an explicit enable switch. Users must check suggested attributes. Without the provider, editable details and deterministic text matching work normally.
-- **Twilio verification:** backend send/check endpoints and trial errors are wired. Credentials belong only in encrypted Site runtime variables or ignored local .dev.vars. The supplied credentials failed a read-only authentication check; verification stays OFF until corrected. No real SMS delivery is claimed.
+- **Live:** posts for any item, My area (neighborhood and travel distance), camera/photos, posted needs, persistent in-app matches and unread counts, match reasons, requests, atomic reservations, private pickup plans, owner-confirmed completion, reporting and account blocking. People sign in with an email and password or an emailed link; anonymous visitors can browse.
+- **Optional provider integration:** AI photo/text suggestions go through a backend adapter and need an AI provider key on the server (Anthropic or OpenAI, see [AI providers](docs/ai-providers.md)); `AI_ENABLED=false` turns them off. Users must check suggested attributes. Without the provider, editable details and deterministic text matching work normally.
+- **Twilio verification:** backend send/check endpoints and trial errors are wired. Credentials belong only in the Vercel project's environment variables or the ignored local `.env.local`. The supplied credentials failed a read-only authentication check; verification stays OFF until corrected. No real SMS delivery is claimed.
 - **Calls:** Vapi integration remains OFF. “Try a simulated call” is an explicitly labeled example that never dials. Verification does not activate calls.
 - **Phase 2:** food, funding/payments, notification SMS, translations, approximate-distance matching and independent call-queue recovery. Funding and other legacy records remain intact but their demo entry points are hidden.
 
@@ -34,40 +34,55 @@ Reports are private database records for the project team; this prototype does n
 
 Choose up to four JPG/PNG/WebP photos, at most 8 MB per original. Browser uploads and camera captures resize to 1400 px and enforce a 1,300,000-character processed JPEG data-URL cap per photo. Four processed photos fit below the 6,000,000-byte server body limit with room for listing details. Camera streams use no microphone and stop on capture, closing, hiding the page or navigation. Authenticated published photos are public; unpublished drafts stay on the device.
 
+## Sign-in
+
+`/login` offers three ways in: sign in with an email and password, create an account (first name, email, password), or receive a sign-in link by email. A link request gets the same answer whether or not the address has an account. Email links come back to `/auth/confirm`, which verifies them and only ever redirects inside the app. Sign-out is in My corner, Settings.
+
+Accounts live in Supabase Auth. The browser never talks to Supabase and never holds a Supabase key: the pages call `/api/auth/*` on this server, which sets an HTTP-only session cookie. The first name is used for display only, never for permissions.
+
+## Hosting
+
+Vercel runs the Next.js app; Supabase provides Postgres, Auth and (optionally) Storage for photos. Every table has Row Level Security on with no policy, and the `anon` and `authenticated` roles have no rights: the database is reachable only from the server, through `DATABASE_URL`. [Deploy on Vercel](docs/deploy-vercel.md) is a step-by-step guide, including where each setting comes from in the Supabase dashboard. `.env.example` lists every variable.
+
 ## Development
 
-Requires Node.js 22.13 or newer. From a fresh clone:
+Requires Node.js 22.13 or newer. No account and no database server are needed to run it locally:
 
 ```sh
 npm ci
-npm run build
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_sleepy_millenium_guard.sql
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_unknown_vin_gonzales.sql
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_sad_molten_man.sql
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0003_noisy_ironclad.sql
-npm run dev
+cp .env.example .env.local    # then set AYLLO_DEV_AUTH=true in .env.local
+npm run dev                   # http://localhost:3000
+npm run seed                  # in a second terminal: demo neighbors, items, matches, a pickup plan
 ```
 
-Open the URL printed by the dev server. Local Sign in with ChatGPT simulates a test user; production uses platform-owned authentication. Apply each local migration only once. Generate an additional migration with `npm run db:generate` when the schema changes; do not edit applied migrations.
+- **Database.** With `DATABASE_URL` empty, the app uses PGlite, a Postgres that runs inside Node and keeps its files in `.data/pglite`. The schema in `supabase/migrations/` is applied automatically. Delete `.data/` and restart for an empty database. PGlite is refused on Vercel and in production mode.
+- **Sign-in.** With `AYLLO_DEV_AUTH=true`, `/login` shows a **Local development sign-in** panel with the demo neighbors that `npm run seed` creates (Maya and Andre have matches, Luis and Priya have requests to answer). Tests use the same switch through `x-dev-user-id` and `x-dev-user-email` request headers. It is ignored on Vercel and in production mode, whatever its value.
+- **Real sign-in locally.** Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` and add `http://localhost:3000/auth/confirm` to the project's redirect URLs (see the deploy guide). Accounts are then real Supabase accounts, while the data stays in your local PGlite unless `DATABASE_URL` is also set.
+- **Photos.** Stored in the `photo_blobs` table, or in a private Supabase Storage bucket named `photos` when `SUPABASE_SECRET_KEY` is set. Either way they are served from `/api/photos/<id>.jpg`.
 
-`npm run check` checks browser JavaScript. `npx tsc --noEmit` checks TypeScript. To run the multi-user integration suite, start the built Worker with `npm start -- --port 8787`, then run `python tests/status-flow.py http://127.0.0.1:8787` in another terminal. These tests create local test data and must never target production. They test item ownership, reservations, private pickup details, completion, simultaneous donor approvals, withdrawal, and expiry.
-
-`frontend/` contains the authored interface. The build synchronizes browser assets into `public/`; the root route serves `frontend/index.html`. `app/api/` contains the TypeScript API. `db/` defines the data model and `drizzle/` contains migrations. Hosted deployment uses Sites with D1 and R2; deploying this on another platform requires equivalent storage and authentication integration. Dependencies, local databases, drafts, and runtime credentials are excluded from Git.
-
-D1 migrations and Drizzle metadata are in drizzle/. Do not replay already applied migrations. The public Site identity is preserved in .openai/hosting.json.
-
+Where things are: `frontend/` is the authored interface (plain HTML, CSS and JavaScript); `npm run dev` and `npm run build` copy it into `public/`, and `/` serves it. `app/api/` is the TypeScript API, `app/(auth)/` the sign-in pages. `lib/platform/` holds everything hosting-specific (environment, database, sign-in, photo storage); `lib/community/` and `lib/voice/` hold the product rules. `supabase/migrations/` is the database schema: add a new file for a schema change, never edit one that has been applied.
 
 ## Verification
 
-Run npm run check, npx tsc --noEmit, npm run test:community and npm run test:voice. Against a **local built Worker only**, run python tests/status-flow.py http://127.0.0.1:8787 and python tests/community-flow.py http://127.0.0.1:8787. These integration tests create local test data and must not target production. Provider tests use fakes; they do not send SMS, place calls or consume AI credits.
+```sh
+npm run check              # browser JavaScript syntax
+npx tsc --noEmit           # TypeScript
+npm run test:community     # matching, alerts, blocking, AI fallbacks
+npm run test:voice         # phone introductions with fake providers
+npm run test:platform      # database adapter, photo storage, sign-in endpoints
+npm run test:request       # request flow and dictation lifecycle
+npm run test:integration   # builds, boots a local server, runs the three Python HTTP suites
+```
 
-The tests cover private/deduplicated alerts, relevance conflicts, stale matches, four near-limit photo uploads, competing reservations, fulfillment elsewhere, blocking and report access. All applied migrations are immutable; add a new migration for schema changes.
+All of them run on your computer with an in-memory or temporary PGlite database. Provider tests use fakes: they send no email or SMS, place no call, create no Supabase account and consume no AI credit. `npm run test:integration` needs Python 3; it starts the built app on a free port with a temporary database, runs `tests/phone-api.py`, `tests/status-flow.py` and `tests/community-flow.py`, then checks that a production server refuses development sign-in and the local database. The Python suites refuse any address that is not local.
+
+The tests cover private/deduplicated alerts, relevance conflicts, stale matches, four near-limit photo uploads, competing reservations, fulfillment elsewhere, blocking and report access, item ownership, private pickup details, completion, simultaneous donor approvals, withdrawal and expiry.
 
 ## Teammate handoff
 
 Read [Provider configuration and acceptance checks](docs/provider-handoff.md), [Twilio testing](docs/twilio-verification.md) and [Phone integration details](docs/voice-setup.md). No real credentials belong in this repository. Keep calls off until the agreed real-device tests pass.
 
-Authored frontend files live in frontend/. public/app.js, public/voice.js, public/community.js and public/styles.css are generated copies retained in Git for source compatibility; edit frontend/ and run the build. Keep the Ayllo visible name. Existing repository URL, Site URL and browser-storage keys remain stable to preserve links and saved drafts.
+Authored frontend files live in frontend/. public/index.html, public/app.js, public/voice.js, public/community.js, public/request-assist.js, public/request-flow.js and public/styles.css are generated copies retained in Git; edit frontend/ and run the build. Keep the Ayllo visible name. The repository URL and browser-storage keys remain stable to preserve links and saved drafts.
 
 Example photos: Unsplash. Examples are clearly labeled and never create real alerts or reservations.
 
@@ -77,7 +92,7 @@ Request an item has no camera, file upload or condition selector. Describe what 
 
 Optional browser dictation requires a consent checkbox and an explicit start. Your browser may send audio to its speech provider; Ayllo receives text and does not record or store audio. Dictation ends on closing, previewing, page hiding or navigation, and has a one-minute cap. It is not available in every browser; typing always works. Actual speech recognition depends on the browser, microphone permission and recognition service. Tests use fake recognizers.
 
-The optional request-draft backend adapter can turn a description into editable wording after an explicit click. Talk to Ayllo also has a request-conversation adapter for follow-up questions, enabled only after provider configuration and consent. It creates an editable title and description, never publishes, and requires the existing AI_MATCHING_ENABLED switch and OPENAI_API_KEY. Both AI features share the daily usage limit of 10 calls per user. Provider failures preserve the original text. Run npm run test:request for dictation lifecycle checks.
+The optional request-draft backend adapter can turn a description into editable wording after an explicit click. Talk to Ayllo also has a request-conversation adapter for follow-up questions, enabled only after provider configuration and consent. It creates an editable title and description, never publishes, and requires an AI provider key on the server (see [AI providers](docs/ai-providers.md)). Both AI features share the daily usage limit of 10 calls per user. Provider failures preserve the original text. Run npm run test:request for dictation lifecycle checks.
 
 ## My area and distance
 
@@ -89,6 +104,6 @@ Request an item opens two choices: Talk to Ayllo and Type it myself. Both produc
 
 Talk to Ayllo is a hands-free voice chat. One screen explains what happens to the voice and text; pressing Start talking is the consent and the user gesture the browser needs for the microphone and speech. Ayllo then greets the user out loud ("How can I help you today? You can ask for anything"), listens, sends the answer, speaks the next question and listens again, with no form and no extra buttons. The orb can be tapped to skip Ayllo's speech or to finish an answer early, and a text box is always there for typing instead. Collected fields appear as chips above the chat. When everything is collected, the chat hands over to the same editable summary as the form.
 
-Ayllo never asks where the person lives. The neighborhood and travel distance come from My area (Settings in My corner), set once on the first conversation. With live AI (signed in, AI_MATCHING_ENABLED and OPENAI_API_KEY set), each answer goes through the request-conversation adapter together with the earlier questions and answers, so the model understands when the person changes their mind ("a phone... no, a chair... actually a phone"): the newest item always replaces the old one. It stops once the item is known and details and pickup were asked once (a server rule also stops it after five turns). Prohibited items are refused on the server before the model is called. Signed-out visitors are offered sign-in, or the same chat with set questions. Without AI, or if the provider fails, the chat continues with set questions: item, details, pickup and first name, where "skip" works for optional ones and "actually, a phone" changes the item. Speech uses the browser's Web Speech API (best in Chrome and Edge); where it is missing, the chat still works by typing. No speech operation publishes a request. Publishing submits only reviewed listing fields, excluding the raw conversation. Calls and verification texts stay off.
+Ayllo never asks where the person lives. The neighborhood and travel distance come from My area (Settings in My corner), set once on the first conversation. With live AI (signed in, an AI provider key configured), each answer goes through the request-conversation adapter together with the earlier questions and answers, so the model understands when the person changes their mind ("a phone... no, a chair... actually a phone"): the newest item always replaces the old one. It stops once the item is known and details and pickup were asked once (a server rule also stops it after five turns). Prohibited items are refused on the server before the model is called. Signed-out visitors are offered sign-in, or the same chat with set questions. Without AI, or if the provider fails, the chat continues with set questions: item, details, pickup and first name, where "skip" works for optional ones and "actually, a phone" changes the item. Speech uses the browser's Web Speech API (best in Chrome and Edge); where it is missing, the chat still works by typing. No speech operation publishes a request. Publishing submits only reviewed listing fields, excluding the raw conversation. Calls and verification texts stay off.
 
 Published requests use compact text cards with a category icon, description, neighborhood and an I can help action. Request detail views do not display legacy or example photos; stored legacy records are preserved.
