@@ -33,6 +33,12 @@ export async function communityApi(request:Request,parts:string[],userId:string,
   }
   if(parts[0]==="enrichment"&&method==="POST"){
     if(data.action==="request-conversation"){
+      // Prohibited items are refused first, even when the AI is off, so set questions refuse them too.
+      if(typeof data.answer==="string"&&prohibitedItem(data.answer)&&data.fields&&typeof data.fields==="object"){
+        const kept=Object.fromEntries(["item","details","area","pickup","name"].map(k=>[k,typeof data.fields[k]==="string"?data.fields[k].trim().slice(0,1000):""]));
+        if(prohibitedItem(kept.item))kept.item='',kept.details='';
+        return json({available:true,refused:true,turn:{question:prohibitedMessage,ready:false,fields:kept},message:"This item can't be requested on Ayllo."});
+      }
       if(!aiReady(env))return json({available:false,turn:null,message:"Live AI is off. Use the guided demo or type your request."});
       const answer=clean(data.answer||"",1000),question=clean(data.question||"",350),fields=data.fields;
       if(answer===null||question===null||data.consent!==true||!Number.isInteger(data.turn)||data.turn<0||data.turn>7||!fields)return json({error:"Choose a supported conversation turn and agree to send your answers for AI help."},400);
@@ -44,7 +50,7 @@ export async function communityApi(request:Request,parts:string[],userId:string,
       if(prohibitedItem(answer)){
         const kept=Object.fromEntries(Object.keys(limits).map(k=>[k,fields[k].trim()]));
         if(prohibitedItem(kept.item))kept.item='',kept.details='';
-        return json({available:true,turn:{question:prohibitedMessage,ready:false,fields:kept},message:"This item can't be requested on Ayllo."});
+        return json({available:true,refused:true,turn:{question:prohibitedMessage,ready:false,fields:kept},message:"This item can't be requested on Ayllo."});
       }
       const day=Math.floor(Date.now()/86400000),id=userId+":"+day;
       const quota=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=ai_usage.count+1 WHERE ai_usage.count<10").bind(id,userId,day).run();

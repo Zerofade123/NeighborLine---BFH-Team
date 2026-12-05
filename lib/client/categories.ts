@@ -86,7 +86,7 @@ export const attributeLabels: Record<keyof Attributes, string> = {
 export const objectTypes = [
   "chair", "sofa", "desk", "table", "bed", "shelf", "dresser", "lamp", "rug", "mirror", "cabinet",
   "cookware", "dishes", "vacuum", "fan", "phone", "laptop", "tablet", "tv", "monitor", "bike",
-  "stroller", "crib", "coat", "shoes", "backpack", "microwave", "book",
+  "stroller", "crib", "coat", "shoes", "backpack", "microwave", "book", "food", "calculator",
 ] as const;
 
 /** Keep only what the server accepts: letters, digits, spaces and hyphens, 40 characters at most. */

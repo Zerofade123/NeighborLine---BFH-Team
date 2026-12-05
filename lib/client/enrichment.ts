@@ -32,7 +32,8 @@ export function requestConversationTurn(payload: ConversationTurnPayload): Promi
 }
 
 /** True when a conversation turn is the server refusing a banned item (weapons, drugs, medication, alcohol, tobacco). */
-export function isRefusal(result: Pick<ConversationTurnResult, "message" | "turn">): boolean {
+export function isRefusal(result: Pick<ConversationTurnResult, "message" | "turn"> & { refused?: boolean }): boolean {
+  if (result.refused === true) return true;
   return REFUSAL.test(result.message ?? "") || REFUSAL.test(result.turn?.question ?? "");
 }
 

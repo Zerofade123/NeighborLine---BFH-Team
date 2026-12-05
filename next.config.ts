@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   // Database drivers stay out of the bundle: PGlite loads its WebAssembly files from its own
   // folder, and `postgres` opens raw sockets.
   serverExternalPackages: ["@electric-sql/pglite", "postgres"],
+  // Local review through 127.0.0.1 (screenshots, tests) keeps hot reload working.
+  allowedDevOrigins: ["127.0.0.1"],
   async rewrites() {
     return {
       beforeFiles: [],

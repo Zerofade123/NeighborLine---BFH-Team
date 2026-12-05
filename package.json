@@ -19,7 +19,8 @@
     "test:ai": "node --experimental-strip-types --test tests/ai.test.ts",
     "test:request": "node --test tests/request-assist.test.mjs tests/request-flow.test.mjs",
     "test:integration": "node scripts/test-integration.mjs",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "test:talk": "node --experimental-strip-types --test tests/talk.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
