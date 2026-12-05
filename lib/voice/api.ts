@@ -16,7 +16,7 @@ export async function voiceApi(request:Request,parts:string[],user:VoiceUser,db:
   const p=await service.profile(user.userId);
   let phoneMasked="",pendingMasked="";
   try{if(p?.phone_cipher)phoneMasked=maskedPhone(await unseal(p.phone_cipher,env.PHONE_ENCRYPTION_KEY!));if(p?.pending_cipher)pendingMasked=maskedPhone(await unseal(p.pending_cipher,env.PHONE_ENCRYPTION_KEY!))}catch{/* Never expose encrypted values or failure details. */}
-  return json({config:{enabled:config.enabled,verificationReady:config.verificationReady,mode:config.mode,trialMode:config.trialMode,message:config.message},
+  return json({config:{enabled:config.enabled,verificationReady:config.verificationReady,demoVerification:config.demoVerification,mode:config.mode,trialMode:config.trialMode,message:config.message},
    profile:{firstName:p?.first_name||user.fullName?.split(" ")[0]||"",verified:!!p?.verified_at&&!!phoneMasked,phoneMasked,pendingMasked,hasPending:!!p?.pending_cipher,recipientConsent:!!p?.recipient_consent,giverConsent:!!p?.giver_consent,paused:p?!!p.paused:true}});
  }
  if(action==="profile"&&request.method==="PATCH"){
@@ -34,6 +34,11 @@ export async function voiceApi(request:Request,parts:string[],user:VoiceUser,db:
   const now=Date.now(),day=Math.floor(now/86400000);
   await db.prepare("INSERT OR IGNORE INTO phone_profiles(user_id,first_name,updated_at) VALUES(?,?,?)").bind(user.userId,name,now).run();
   const encrypted=await seal(number,env.PHONE_ENCRYPTION_KEY!);
+  if(config.demoVerification){
+   // The number is on the team's test allowlist (checked above): trust it without sending a text. Calls stay paused.
+   await db.prepare("UPDATE phone_profiles SET first_name=?,phone_cipher=?,verified_at=?,pending_cipher=NULL,verification_started_at=NULL,code_attempts=0,paused=1,updated_at=? WHERE user_id=?").bind(name,encrypted,now,now,user.userId).run();
+   return json({ok:true,verified:true,phoneMasked:maskedPhone(number),message:"Test number confirmed without a text message (demo mode)."});
+  }
   const quota=await db.prepare("UPDATE phone_profiles SET first_name=?,pending_cipher=?,verification_started_at=?,verification_count=CASE WHEN verification_day=? THEN verification_count+1 ELSE 1 END,verification_day=?,code_attempts=0,paused=1,updated_at=? WHERE user_id=? AND (verification_started_at IS NULL OR verification_started_at<?) AND (verification_day<>? OR verification_count<5)")
    .bind(name,encrypted,now,day,day,now,user.userId,now-60000,day).run();
   if(!quota.meta.changes)return json({error:"Please wait a minute before requesting another code. Verification texts are limited to five per day."},429);

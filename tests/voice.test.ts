@@ -9,6 +9,7 @@ import { rankedMatches } from "../lib/voice/matching.ts";
 import { ProviderError, safeControlUrl, TwilioVerify, VapiProvider, type VoiceProvider, type CallInput } from "../lib/voice/provider.ts";
 import { VoiceService } from "../lib/voice/service.ts";
 import { voiceWebhook } from "../lib/voice/webhook.ts";
+import { voiceApi } from "../lib/voice/api.ts";
 
 class Statement {
  database:DatabaseSync;sql:string;values:any[];
@@ -156,4 +157,20 @@ test("verification adapter uses the provider approval status, with no local bypa
  await verify.start("+12125550102");assert.equal(await verify.check("+12125550102","123456"),true);
  assert.ok(seen[0].body.includes("Channel=sms"));assert.ok(seen[1].url.endsWith("/VerificationCheck"));
  const denied=new TwilioVerify(env,async()=>Response.json({status:"pending"}));assert.equal(await denied.check("+12125550102","000000"),false);
+});
+
+test("demo mode trusts only the team test numbers, only in test mode and only without Twilio",async()=>{
+ const demo:VoiceEnvironment={...env,TWILIO_ACCOUNT_SID:"",TWILIO_AUTH_TOKEN:"",TWILIO_VERIFY_SERVICE_SID:"",VOICE_TRUST_TEST_NUMBERS:"true"};
+ assert.equal(voiceConfig(demo).demoVerification,true);assert.equal(voiceConfig(demo).verificationReady,true);
+ assert.equal(voiceConfig({...demo,VOICE_MODE:"live"}).verificationReady,false,"Live mode always needs SMS");
+ assert.equal(voiceConfig({...demo,VOICE_TRUST_TEST_NUMBERS:""}).verificationReady,false);
+ assert.equal(voiceConfig(env).demoVerification,false,"Real Twilio Verify wins when configured");
+ const local=new LocalD1(),db=local as unknown as D1Database;let texts=0;
+ const verify={start:async()=>{texts++},check:async()=>true} as any;
+ const user={userId:"judge",displayName:"Judge",fullName:"Judge"};
+ const call=(phone:string)=>voiceApi(new Request("https://ayllo.example/api/voice/verification",{method:"POST"}),["voice","verification"],user,db,demo,{firstName:"Judge",phone,verificationConsent:true},verify);
+ assert.equal((await call("+12125559999")).status,403,"A number outside the allowlist is refused");
+ const ok=await call("+12125550102");const body:any=await ok.json();assert.equal(ok.status,200);assert.equal(body.verified,true);assert.equal(texts,0);
+ const p=await local.prepare("SELECT * FROM phone_profiles WHERE user_id='judge'").first<any>();
+ assert.ok(p.verified_at);assert.equal(p.paused,1,"Calls stay paused until the person enables them");assert.equal(await unseal(p.phone_cipher,key),"+12125550102");
 });

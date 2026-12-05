@@ -40,6 +40,7 @@ Use encrypted Site runtime secrets for credentials. For local development, use i
 - VOICE_MODE: test initially; live only after testing and explicit operational approval.
 - VOICE_PUBLIC_URL: exact deployed HTTPS origin.
 - VOICE_TEST_NUMBERS: comma-separated, explicitly agreed E.164 test numbers, including giver and recipient.
+- VOICE_TRUST_TEST_NUMBERS: demo only. When true, in test mode, and while Twilio Verify is not configured, the allowlisted test numbers are accepted without a text message (Twilio trial accounts cannot create a Verify service). Any other number is refused, calls stay paused until the person enables them, and live mode always requires SMS verification.
 - PHONE_ENCRYPTION_KEY: base64-encoded 32-byte AES key. Keep a secure backup; changing it without migrating encrypted data makes existing phone numbers unreadable.
 - VAPI_API_KEY: private provider API key.
 - VAPI_PUBLIC_KEY: provider public key used server-side to authenticate live call control.
