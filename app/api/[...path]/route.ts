@@ -4,6 +4,7 @@ import { getChatGPTUser } from "../../chatgpt-auth";
 import { canUsePhone, voiceApi } from "../../../lib/voice/api";
 
 import { communityApi } from "../../../lib/community/api";
+import { aiReady } from "../../../lib/community/enrichment";
 import { areBlocked, createMatches } from "../../../lib/community/service";
 import { validAttributes } from "../../../lib/community/matching";
 
@@ -26,7 +27,7 @@ async function handle(request:Request, payload?:Record<string,any>) {
  const db=env.DB;
  const bucket=env.BUCKET;
  const user=await getChatGPTUser();
- if(parts[0]==="session" && request.method==="GET") return json({user:user?{name:user.fullName?.split(" ")[0]||"Neighbor"}:null});
+ if(parts[0]==="session" && request.method==="GET") return json({user:user?{name:user.fullName?.split(" ")[0]||"Neighbor"}:null,aiAvailable:aiReady(env)});
  if(!db || !bucket) return json({error:"Shared storage is being prepared. Please try again shortly."},503);
  if(parts[0]==="photos" && request.method==="GET" && parts.length===2) {
   if(!/^[a-f0-9-]{36}\.jpg$/.test(parts[1]))return json({error:"Photo not found."},404);
