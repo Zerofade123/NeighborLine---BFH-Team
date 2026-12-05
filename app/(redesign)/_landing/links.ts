@@ -1,2 +1,4 @@
-/** Where every "Get started" button on the landing sends people: the Ayllo app. */
-export const getStartedHref = "https://ayllo-eta.vercel.app/";
+import { loginHref } from "@/lib/client/session";
+
+/** Where every "Get started" button on the landing sends people: sign-in and sign-up, in the same app. */
+export const getStartedHref = loginHref();
