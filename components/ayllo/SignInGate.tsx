@@ -30,7 +30,7 @@ export interface SignInGateProps {
  */
 export function SignInGate({ children, title = "Sign in to continue", description = "Your matches, items and settings are private to your account.", icon = "user", next, fallback }: SignInGateProps) {
   const pathname = usePathname() ?? "/matches";
-  const { user } = useSession();
+  const { user, session, error, refresh } = useSession();
 
   if (user === undefined) {
     return (
@@ -41,6 +41,23 @@ export function SignInGate({ children, title = "Sign in to continue", descriptio
           <Skeleton variant="block" height="var(--space-12)" />
         </SkeletonGroup>
       )
+    );
+  }
+
+  // The session request itself failed (network, server): say so, do not pretend the person is signed out.
+  if (error && !session) {
+    return (
+      <EmptyState
+        icon="alert"
+        tone="error"
+        title="We couldn't reach Ayllo"
+        description="Check your connection and try again."
+        actions={
+          <Button variant="primary" onClick={() => void refresh()}>
+            Try again
+          </Button>
+        }
+      />
     );
   }
 
