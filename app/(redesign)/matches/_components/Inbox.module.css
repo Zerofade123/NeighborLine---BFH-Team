@@ -1,0 +1,200 @@
+.inbox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* ---- Header ---- */
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--text-32);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading);
+}
+
+.description {
+  color: var(--color-muted);
+}
+
+.unread {
+  color: var(--color-ink);
+  font-weight: var(--weight-semibold);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.validating {
+  flex-basis: 100%;
+  font-size: var(--text-13);
+  color: var(--color-muted);
+}
+
+/* ---- Split view ---- */
+
+.split {
+  display: grid;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.listColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.detailColumn {
+  min-width: 0;
+}
+
+.detailSkeleton {
+  display: none;
+}
+
+/* Phone: the list alone on /matches, the detail alone on /matches/[id]. */
+@media (max-width: 1023.98px) {
+  .noSelection .detailColumn,
+  .hasSelection .headerSlot,
+  .hasSelection .listColumn {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .split {
+    grid-template-columns: minmax(0, calc(var(--space-12) * 4 + var(--space-2))) minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .detailSkeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+}
+
+/* ---- Still watching ---- */
+
+.watching {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  padding: var(--space-2);
+  border: var(--border);
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius);
+}
+
+.watchingTitle {
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  color: var(--color-muted);
+}
+
+.watchingList {
+  font-weight: var(--weight-semibold);
+}
+
+.watchingLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--color-primary);
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  border-radius: var(--radius);
+}
+
+/* ---- Empty inbox ---- */
+
+.emptyBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: left;
+}
+
+.emptyTitle {
+  font-size: var(--text-20);
+  line-height: var(--leading-title);
+  letter-spacing: var(--tracking-title);
+}
+
+.needList {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.need {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius);
+}
+
+.needIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-full);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.needBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.needTitle {
+  font-weight: var(--weight-semibold);
+}
+
+.nearGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .nearGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

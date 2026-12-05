@@ -1,0 +1,166 @@
+/* Shared by the item page and the match detail: facts, actions, interest form, safety dialogs. */
+
+.muted {
+  color: var(--color-muted);
+}
+
+.note {
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+/* ---- Facts ---- */
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.food {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent);
+  border-radius: var(--radius);
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-caption);
+}
+
+.food svg {
+  flex: none;
+  margin-top: var(--space-half);
+}
+
+.factList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: calc(var(--space-12) + var(--space-2)) minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+  padding-block: var(--space-1);
+  border-bottom: var(--border);
+}
+
+.fact:last-child {
+  border-bottom: 0;
+}
+
+.fact dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-13);
+  color: var(--color-muted);
+}
+
+.fact dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.description {
+  max-width: var(--measure);
+  color: var(--color-ink);
+  white-space: pre-line;
+}
+
+/* ---- Actions ---- */
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.waiting {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius);
+}
+
+.pulse {
+  flex: none;
+  width: var(--space-1);
+  height: var(--space-1);
+  margin-top: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  box-shadow: 0 0 0 var(--space-half) var(--color-surface);
+}
+
+.plan {
+  display: block;
+  white-space: pre-line;
+  color: var(--color-ink);
+}
+
+.planHint {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-13);
+  color: var(--color-muted);
+}
+
+/* ---- Interest form ---- */
+
+.interest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  animation: rise var(--duration-slow) var(--ease-out) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+  }
+}
+
+.interestHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.interestTitle {
+  font-size: var(--text-20);
+  line-height: var(--leading-title);
+  letter-spacing: var(--tracking-title);
+}
+
+/* ---- Dialogs ---- */
+
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
