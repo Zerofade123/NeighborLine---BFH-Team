@@ -163,6 +163,26 @@
   --tabbar-height: 64px;
   --measure: 62ch; /* comfortable reading width */
 
+  /*
+    Landing: the block at night (app/(redesign)/_landing only). These stay the same in every theme:
+    the scene is always at night. Contrast: on-night on night 16.4 · on-night-muted on night 11.5
+    · on-night-quiet on night 7.7 · accent on night 10.3 · on-accent on accent 8.5.
+  */
+  --color-night: #13231b; /* sky and the dark bands */
+  --color-night-raised: #1b3127; /* panels on the night bands */
+  --color-on-night: #ffffff;
+  --color-on-night-muted: #cdddd3;
+  --color-on-night-quiet: #a9c2b4;
+  --color-facade: #1d5b43; /* the building, same green as primary */
+  --color-facade-shade: #134430; /* cornice, window frames, ground floor */
+  --color-facade-line: #1a5540; /* brick courses */
+  --color-skyline: #1a3a2c; /* buildings far behind */
+  --color-window-off: #0f2a1f;
+  --color-window-warm: #e9c46a; /* a neighbor's lamp; the marigold accent is kept for you and the giver */
+  --color-iron: #0b1f16; /* fire escape, stoop, sidewalk */
+  --text-hero: clamp(3rem, 1.6rem + 5vw, 5.5rem); /* the landing h1 only: 48 px on phones, 88 px at most */
+  --loop-scene: 12s; /* one full ask, match, call, pickup story on the landing */
+
   /* Layers */
   --z-base: 0;
   --z-raised: 10;
