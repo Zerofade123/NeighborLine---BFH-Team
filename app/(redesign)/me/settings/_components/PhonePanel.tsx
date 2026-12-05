@@ -49,14 +49,14 @@ export function PhonePanel({ result, accountName, onChanged, preview = false }: 
       <Notice
         tone="info"
         icon="phone"
-        title="Calls are off on this version of Ayllo"
+        title="Phone verification is unavailable right now"
         action={
           <Button href={routes.matches} variant="quiet" size="sm" iconEnd="arrow">
             Go to my matches
           </Button>
         }
       >
-        You can still try a simulated call from any match. It never dials a real number.
+        You do not need a phone number to use Ayllo. Matches and pickup plans remain available in My activity. You can add a number when verification is available.
       </Notice>
     );
   }
@@ -132,8 +132,8 @@ function NumberForm({ result, accountName, onChanged, onCancel, preview }: Phone
       </Field>
       <div>
         <Checkbox
-          label="Text me a code to check this number"
-          description="One text message. Ayllo never calls you unless you turn calls on."
+          label={result.config.demoVerification ? "Verify my agreed test number" : "Text me a code to check this number"}
+          description={result.config.demoVerification ? "No text message is sent in this demo. Calls remain paused." : "One text message. Ayllo never calls you unless you turn calls on."}
           checked={consent}
           onChange={(event) => setConsent(event.target.checked)}
           aria-invalid={errors.consent ? true : undefined}
@@ -152,7 +152,7 @@ function NumberForm({ result, accountName, onChanged, onCancel, preview }: Phone
       ) : null}
       <div className={styles.actions}>
         <Button type="submit" variant="primary" loading={sending}>
-          Send code
+          {result.config.demoVerification ? "Verify test number" : "Send code"}
         </Button>
         {onCancel ? (
           <Button type="button" variant="quiet" onClick={onCancel} disabled={sending}>
@@ -234,17 +234,14 @@ function VerifiedPhone({ result, accountName, onChanged, preview }: PhonePanelPr
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const { profile, config } = result;
-  const [prefs, setPrefs] = useState({ recipientConsent: profile.recipientConsent, giverConsent: profile.giverConsent, paused: profile.paused });
+  const [pendingPrefs, setPrefs] = useState<Pick<PhonePreferencesPayload, "recipientConsent" | "giverConsent" | "paused"> | null>(null);
+  const prefs = pendingPrefs ?? { recipientConsent: profile.recipientConsent, giverConsent: profile.giverConsent, paused: profile.paused };
   const [saving, setSaving] = useState<Preference | null>(null);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setPrefs({ recipientConsent: profile.recipientConsent, giverConsent: profile.giverConsent, paused: profile.paused });
-  }, [profile.recipientConsent, profile.giverConsent, profile.paused]);
 
   async function change(key: Preference, value: boolean) {
     if (preview) return;
@@ -259,6 +256,7 @@ function VerifiedPhone({ result, accountName, onChanged, preview }: PhonePanelPr
       await savePhonePreferences(payload);
       setSaved(true);
       await onChanged();
+      setPrefs(null);
     } catch (failure) {
       setPrefs(previous);
       setError(errorMessage(failure, "That setting could not be saved. Please try again."));
@@ -303,6 +301,19 @@ function VerifiedPhone({ result, accountName, onChanged, preview }: PhonePanelPr
 
       <div className={styles.toggles} aria-busy={saving ? true : undefined}>
         <Toggle
+          label="Pause all phone calls"
+          description="This overrides the choices below. Unpause only when you are ready for phone introductions."
+          checked={prefs.paused}
+          disabled={!!saving || (!config.enabled && prefs.paused)}
+          onChange={(event) => change("paused", event.target.checked)}
+        />
+        <p className={styles.meta} role="status">
+          {!config.enabled ? "Phone introductions are unavailable. Your choices below are saved for later."
+            : prefs.paused ? "All calls are paused. Your choices below stay saved without starting a call."
+            : !prefs.recipientConsent && !prefs.giverConsent ? "No call purpose is selected, so Ayllo will not call."
+            : "Phone introductions are allowed only for the purposes you select below."}
+        </p>
+        <Toggle
           label="Call me when Ayllo finds a match for me"
           description="Ayllo asks if you want the item, then connects you with the giver."
           checked={prefs.recipientConsent}
@@ -315,13 +326,6 @@ function VerifiedPhone({ result, accountName, onChanged, preview }: PhonePanelPr
           checked={prefs.giverConsent}
           disabled={!!saving}
           onChange={(event) => change("giverConsent", event.target.checked)}
-        />
-        <Toggle
-          label="Pause all calls"
-          description="While paused, Ayllo never calls you, whatever is on above."
-          checked={prefs.paused}
-          disabled={!!saving}
-          onChange={(event) => change("paused", event.target.checked)}
         />
       </div>
 

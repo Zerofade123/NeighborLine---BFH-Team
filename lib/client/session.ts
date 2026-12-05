@@ -13,7 +13,7 @@ export async function getSession(signal?: AbortSignal): Promise<Session> {
         radius: (Number(data.user.radius) || 0) as Radius,
       }
     : null;
-  return { user, aiAvailable: !!data.aiAvailable, places: Array.isArray(data.places) ? data.places : [] };
+  return { user, aiAvailable: !!data.aiAvailable, naturalVoiceAvailable: !!data.naturalVoiceAvailable, places: Array.isArray(data.places) ? data.places : [] };
 }
 
 /** POST /api/auth/sign-in. Throws ApiError with the server's message when the credentials are wrong. */

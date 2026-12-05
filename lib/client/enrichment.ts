@@ -17,7 +17,7 @@ const REFUSAL = /can[’']t be requested on ayllo|can[’']t help with weapons/i
 
 /**
  * POST /api/enrichment {action:"request-conversation"}: one turn of Talk to Ayllo.
- * `turn: null` means AI could not answer: continue with the set questions.
+ * `turn: null` means AI could not answer: pause and let the person choose how to continue.
  */
 export function requestConversationTurn(payload: ConversationTurnPayload): Promise<ConversationTurnResult> {
   return post<ConversationTurnResult>("enrichment", {

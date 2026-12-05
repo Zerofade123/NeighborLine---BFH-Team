@@ -1,6 +1,7 @@
 "use client";
 
-import { PageHeader } from "@/components/ayllo/Page";
+import { useEffect, useState } from "react";
+import { PageHeader, Section } from "@/components/ayllo/Page";
 import { SignInGate } from "@/components/ayllo/SignInGate";
 import { MeNav } from "@/components/ayllo/SubNav";
 import { areaLine } from "@/lib/client/format";
@@ -21,7 +22,7 @@ export function SettingsPage() {
   if (error && !error.signIn && error.status !== 401) {
     return (
       <>
-        <PageHeader title="My activity" />
+        <PageHeader title="Settings" />
         <SectionError title="Your settings didn't load" message={error.message} onRetry={() => void refresh()} />
       </>
     );
@@ -34,6 +35,13 @@ export function SettingsPage() {
 }
 
 function Settings() {
+  const [historyOpen, setHistoryOpen] = useState(false);
+  useEffect(() => {
+    const revealHistory = () => { if (window.location.hash === "#calls") setHistoryOpen(true); };
+    revealHistory();
+    window.addEventListener("hashchange", revealHistory);
+    return () => window.removeEventListener("hashchange", revealHistory);
+  }, []);
   const { user } = useSession();
   const mine = useMine();
   const waitingRequests = mine.data?.incoming.filter((request) => request.state === "pending").length;
@@ -41,28 +49,38 @@ function Settings() {
 
   return (
     <>
-      <PageHeader title="My activity" description={areaLine(user) || "Set your campus or neighborhood so Ayllo can find matches near you."} />
+      <PageHeader title="Settings" description="Manage your neighborhood, optional phone introductions, and privacy. Each change is saved in its own section." />
       <MeNav waitingRequests={waitingRequests} openNeeds={openNeeds} />
-      <div className={styles.layout}>
-        <div className={styles.column}>
-          <div id="area" className={styles.anchor}>
-            <AreaSection />
+      <nav className={styles.shortcuts} aria-label="Settings sections">
+        <a href="#essentials">Account & neighborhood</a>
+        <a href="#phone">Phone & calls · optional</a>
+        <a href="#blocked">Privacy</a>
+      </nav>
+      <div id="essentials" className={styles.anchor}>
+        <Section title="Your essentials" description={areaLine(user) ? "Your area: " + areaLine(user) : "Start by saving your campus or neighborhood so matches can be nearby."}>
+          <div className={styles.layout}>
+            <div id="area" className={styles.anchor}>
+              <AreaSection />
+            </div>
+            <div id="account" className={styles.anchor}>
+              <AccountSection />
+            </div>
           </div>
-          <div id="phone" className={styles.anchor}>
-            <PhoneSection />
-          </div>
-        </div>
-        <div className={styles.column}>
-          <div id="calls" className={styles.anchor}>
-            <CallsSection />
-          </div>
-          <div id="blocked" className={styles.anchor}>
-            <BlockedSection />
-          </div>
-          <div id="account" className={styles.anchor}>
-            <AccountSection />
-          </div>
-        </div>
+        </Section>
+      </div>
+      <div id="phone" className={styles.anchor}>
+        <Section title="Phone introductions · optional" description="You can browse, give, request, and arrange pickup without a phone number. These controls manage telephone calls; the Talk to Ayllo orb controls your browser microphone separately.">
+          <PhoneSection />
+          <details id="calls" className={`${styles.history} ${styles.anchor}`} open={historyOpen} onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
+            <summary>View call history</summary>
+            {historyOpen ? <CallsSection /> : null}
+          </details>
+        </Section>
+      </div>
+      <div id="blocked" className={styles.anchor}>
+        <Section title="Privacy & safety" description="Control which neighbors can interact with you.">
+          <BlockedSection />
+        </Section>
       </div>
     </>
   );

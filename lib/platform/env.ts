@@ -11,6 +11,9 @@ export interface Env {
   // AI (read by lib/community/enrichment.ts and lib/ai)
   AI_PROVIDER?: string;
   AI_MODEL?: string;
+  AYLLO_SPEECH_ENABLED?: string;
+  AYLLO_SPEECH_MODEL?: string;
+  AYLLO_SPEECH_VOICE?: string;
   ANTHROPIC_API_KEY?: string;
   OPENAI_API_KEY?: string;
   AI_ENABLED?: string;

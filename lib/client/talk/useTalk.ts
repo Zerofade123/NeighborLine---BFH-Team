@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { useSession } from "../hooks.ts";
 import { createTalkEngine, type StartOptions, type TalkEngine, type TalkOptions, type TalkState } from "./engine.ts";
+import type { TalkAnswers } from "./script.ts";
 
 export interface UseTalk extends TalkState {
   /** True while the session is loading: wait before offering to start. */
@@ -25,6 +26,9 @@ export interface UseTalk extends TalkState {
   needsArea: boolean;
   start: (options?: StartOptions) => void;
   sendText: (text: string) => void;
+  retryAi: () => void;
+  useGuided: () => void;
+  resume: (fields?: TalkAnswers) => void;
   interrupt: () => void;
   end: () => void;
 }
@@ -41,9 +45,12 @@ const SERVER_STATE: TalkState = {
   orbLabel: "Start talking",
   voiceSupported: true,
   micBlocked: false,
+  micPaused: false,
   refused: false,
   draft: null,
   draftError: null,
+  aiError: null,
+  canRetryAi: false,
 };
 
 /**
@@ -52,7 +59,7 @@ const SERVER_STATE: TalkState = {
  * and when the page is put in the back-forward cache.
  */
 export function useTalk(overrides: Partial<Pick<TalkOptions, "speech" | "sendTurn" | "base">> = {}): UseTalk {
-  const { user, aiAvailable, loading } = useSession();
+  const { user, aiAvailable, naturalVoiceAvailable, loading } = useSession();
   const name = user?.name ?? "";
   const area = user?.area ?? "";
   const signedIn = !!user;
@@ -61,8 +68,8 @@ export function useTalk(overrides: Partial<Pick<TalkOptions, "speech" | "sendTur
 
   const engine = useMemo<TalkEngine | null>(() => {
     if (typeof window === "undefined") return null;
-    return createTalkEngine({ user: signedIn ? { name, area } : null, aiAvailable, ...initial });
-  }, [signedIn, name, area, aiAvailable, initial]);
+    return createTalkEngine({ user: signedIn ? { name, area } : null, aiAvailable, naturalVoice: signedIn && naturalVoiceAvailable, ...initial });
+  }, [signedIn, name, area, aiAvailable, naturalVoiceAvailable, initial]);
 
   useEffect(() => {
     if (!engine) return;
@@ -89,6 +96,9 @@ export function useTalk(overrides: Partial<Pick<TalkOptions, "speech" | "sendTur
     () => ({
       start: (options?: StartOptions) => engine?.start(options),
       sendText: (text: string) => engine?.sendText(text),
+      retryAi: () => engine?.retryAi(),
+      useGuided: () => engine?.useGuided(),
+      resume: (fields?: TalkAnswers) => engine?.resume(fields),
       interrupt: () => engine?.interrupt(),
       end: () => engine?.end(),
     }),

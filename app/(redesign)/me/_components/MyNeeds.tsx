@@ -36,7 +36,7 @@ export function MyNeeds() {
     <MeFrame
       actions={
         empty ? undefined : (
-          <Button variant="primary" href={routes.ask} iconStart="search">
+          <Button variant="primary" href={routes.ask} iconStart="plus">
             Request an item
           </Button>
         )

@@ -12,7 +12,7 @@ export interface RequestCardProps {
   fields: Partial<TalkFields>;
   /** Category to show. Defaults to a guess from the item and details. */
   category?: string;
-  /** True while the conversation is running: empty rows show "Listening for this" and the card announces updates. */
+  /** True while the conversation is running: empty rows remain editable and the card announces updates. */
   live?: boolean;
   /** "Within 3 mi" or similar, appended to the neighborhood. */
   radiusNote?: string;
@@ -71,7 +71,7 @@ export function RequestCard({ fields, category, live = false, radiusNote, title 
             </dt>
             {/* The key restarts the highlight each time the value changes. */}
             <dd key={row.value} className={cx(styles.value, !row.value && styles.waiting)}>
-              {row.value || (live ? "Listening for this" : row.empty)}
+              {row.value || (live ? "Not provided yet" : row.empty)}
             </dd>
           </div>
         ))}

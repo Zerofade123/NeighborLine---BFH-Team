@@ -7,6 +7,7 @@
 */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ApiError } from "../lib/client/api.ts";
 
 import { guessCategory } from "../lib/client/categories.ts";
 import { buildFixtures } from "../lib/client/fixtures.ts";
@@ -193,7 +194,7 @@ test("set questions: a spoken conversation ends on a draft, never asking for the
   engine.start({ area: "Harlem" });
   assert.equal(engine.getState().mode, "script");
   assert.equal(engine.getState().phase, "listening");
-  assert.ok(last(engine).startsWith("Hi! How can I help you today?"));
+  assert.ok(last(engine).startsWith("Hi! I'm Ayllo."));
   speech.say("I need a small desk.");
   assert.equal(engine.getState().fields.item, "a small desk");
   assert.ok(last(engine).includes("size or color"));
@@ -262,7 +263,7 @@ test("typing works without a microphone, and microphone errors are reported", ()
   assert.equal(engine.getState().fields.item, "a lamp");
 });
 
-test("live AI leads the conversation with history, refuses banned items, and falls back to set questions", async () => {
+test("live AI keeps history, refuses banned items, and offers guided questions only by choice", async () => {
   const sent: ConversationTurnPayload[] = [];
   const replies: (ConversationTurnResult | Error)[] = [
     { available: true, turn: { question: "Ayllo can't help with weapons, tasers, explosives, drugs, medication, alcohol or tobacco. What else can I help you find?", ready: false, fields: { item: "", details: "", area: "Harlem", pickup: "", name: "Maya" } }, message: "This item can't be requested on Ayllo." },
@@ -300,13 +301,167 @@ test("live AI leads the conversation with history, refuses banned items, and fal
   speech.say("small and grey");
   await tick();
   const state = engine.getState();
-  assert.equal(state.mode, "script");
+  assert.equal(state.mode, "ai", "a provider failure must never silently replace live AI with a script");
   assert.ok(state.captions.some((c) => c.speaker === "note" && c.text.includes("allowance was reached")));
+  assert.equal(state.fields.details, "", "a failed answer is not pretended to be understood");
+  assert.ok(state.aiError);
+  assert.equal(speech.listening(), false, "wait for an explicit choice after AI fails");
+  engine.useGuided();
+  assert.equal(engine.getState().mode, "script");
   assert.ok(last(engine).includes("size or color"), "the set questions continue from the first unanswered field");
   speech.say("small and grey");
   speech.say("skip");
   assert.ok(engine.getState().finished);
   assert.equal(engine.getState().draft!.description, "I’m looking for a chair. Small and grey");
+});
+
+test("guided greetings, clarification and hesitation do not become request fields", () => {
+  const speech = fakeSpeech();
+  const engine = createTalkEngine({ user: { name: "Maya", area: "Harlem" }, aiAvailable: false, speech });
+  engine.start({ microphone: false });
+  for (const text of ["Hello", "How are you", "What do you mean", "I don't know", "Can I ask a question"]) {
+    engine.sendText(text);
+    assert.equal(engine.getState().fields.item, "", text);
+    assert.equal(engine.getState().finished, false);
+  }
+  engine.sendText("a chair");
+  const before = engine.getState().fields;
+  engine.sendText("why do you need that");
+  assert.deepEqual(engine.getState().fields, before);
+  assert.match(last(engine), /size or color/);
+  engine.sendText("small and wooden");
+  assert.equal(engine.getState().fields.details, "small and wooden");
+});
+
+test("spoken stop pauses either brain without advancing or spending an AI call", () => {
+  for (const aiAvailable of [false, true]) {
+    const speech = fakeSpeech();
+    let calls = 0;
+    const engine = createTalkEngine({ user: { name: "Maya", area: "Harlem" }, aiAvailable, speech,
+      sendTurn: async () => { calls++; throw new Error("must not call"); } });
+    engine.start();
+    speech.say("wait a second");
+    assert.equal(engine.getState().micPaused, true);
+    assert.equal(speech.listening(), false);
+    assert.equal(engine.getState().fields.item, "");
+    assert.equal(calls, 0);
+    assert.equal(engine.getState().finished, false);
+  }
+});
+
+test("a failed AI answer can be retried with its original context and no duplicate user caption", async () => {
+  const sent: ConversationTurnPayload[] = [];
+  const fields = { ...answers, item: "", details: "" };
+  const engine = createTalkEngine({ user: { name: "Maya", area: "Maplewood" }, aiAvailable: true, speech: fakeSpeech(),
+    sendTurn: async (payload) => {
+      sent.push(payload);
+      if (sent.length === 1) return { available: true, turn: null, message: "Temporary issue" };
+      return { available: true, turn: { fields: { ...fields, item: "a desk" }, ready: false, question: "What size would fit?" }, message: "" };
+    } });
+  engine.start({ microphone: false });
+  engine.sendText("a desk");
+  await tick();
+  assert.equal(engine.getState().mode, "ai");
+  assert.ok(engine.getState().canRetryAi);
+  engine.retryAi();
+  await tick();
+  assert.deepEqual(sent[1], sent[0]);
+  assert.equal(engine.getState().captions.filter(c => c.speaker === "you").length, 1);
+  assert.equal(engine.getState().fields.item, "a desk");
+  assert.equal(engine.getState().aiError, null);
+  assert.equal(engine.getState().micPaused, true);
+});
+
+test("AI clarification keeps a full request open and receives the person's actual question", async () => {
+  const sent: ConversationTurnPayload[] = [];
+  const engine = createTalkEngine({ user: { name: "Maya", area: "Maplewood" }, aiAvailable: true, speech: fakeSpeech(),
+    sendTurn: async (payload) => {
+      sent.push(payload);
+      return { available: true, turn: { fields: answers, ready: false, question: "Pickup means how you would collect it. You don’t need to set a date yet." }, message: "" };
+    } });
+  engine.start({ microphone: false });
+  engine.sendText("What does pickup mean?");
+  await tick();
+  assert.equal(sent[0].answer, "What does pickup mean?");
+  assert.equal(engine.getState().finished, false);
+  assert.match(last(engine), /Pickup means/);
+});
+
+test("daily quota pauses live AI without offering a retry that would spend another attempt", async () => {
+  const engine = createTalkEngine({ user: { name: "Maya", area: "Harlem" }, aiAvailable: true, speech: fakeSpeech(),
+    sendTurn: async () => { throw new ApiError("Daily allowance reached", 429); } });
+  engine.start({ microphone: false });
+  engine.sendText("a desk");
+  await tick();
+  assert.equal(engine.getState().canRetryAi, false);
+  assert.equal(engine.getState().mode, "ai");
+  assert.equal(engine.getState().fields.item, "");
+});
+
+test("speaking after an AI failure preserves the unanswered message as context", async () => {
+  const speech = fakeSpeech();
+  const sent: ConversationTurnPayload[] = [];
+  const engine = createTalkEngine({ user: { name: "Maya", area: "Harlem" }, aiAvailable: true, speech,
+    sendTurn: async (payload) => {
+      sent.push(payload);
+      if (sent.length === 1) throw new Error("Temporary issue");
+      return { available: true, turn: { fields: { ...answers, area: "Harlem" }, ready: false, question: "What size?" }, message: "" };
+    } });
+  engine.start();
+  speech.say("a desk");
+  await tick();
+  engine.interrupt();
+  speech.say("Actually a chair instead");
+  await tick();
+  assert.equal(sent[1].history[0].a, "a desk");
+  assert.equal(sent[1].answer, "Actually a chair instead");
+});
+
+test("the turn limit pauses without forcing a complete but unresolved draft into review", async () => {
+  let calls = 0;
+  const engine = createTalkEngine({ user: { name: "Maya", area: "Maplewood" }, aiAvailable: true, speech: fakeSpeech(),
+    sendTurn: async () => { calls++; return { available: true, turn: { fields: answers, ready: false, question: "What would you like to change?" }, message: "" }; } });
+  engine.start({ microphone: false });
+  for (let i = 0; i < 9; i++) {
+    engine.sendText("I'm still deciding");
+    await tick();
+  }
+  assert.equal(calls, 8);
+  assert.equal(engine.getState().finished, false);
+  assert.equal(engine.getState().draft, null);
+  assert.equal(engine.getState().canRetryAi, false);
+  assert.match(engine.getState().aiError!, /turn limit/);
+});
+
+test("a complete AI draft stays conversational, applies corrections and opens review only by choice", async () => {
+  const sent: ConversationTurnPayload[] = [];
+  const engine = createTalkEngine({ user: { name: "Maya", area: "Maplewood" }, aiAvailable: true, speech: fakeSpeech(),
+    sendTurn: async (payload) => {
+      sent.push(payload);
+      return { available: true, turn: { fields: { ...answers, details: sent.length === 1 ? "Small and grey" : "Large and grey" }, ready: true, question: "Check your draft before publishing." }, message: "" };
+    } });
+  engine.start({ microphone: false });
+  engine.sendText("a desk, small and grey");
+  await tick();
+  assert.equal(engine.getState().finished, false, "ready does not end the chat");
+  assert.ok(engine.getState().draft);
+  engine.sendText("Make it large instead");
+  await tick();
+  assert.equal(sent.length, 2, "the correction must reach AI instead of just opening review");
+  assert.equal(sent[1].fields.details, "Small and grey");
+  assert.equal(engine.getState().draft!.requestAnswers!.details, "Large and grey");
+  assert.equal(engine.getState().finished, false);
+  engine.end();
+  assert.equal(engine.getState().finished, true);
+  const reviewed = { ...engine.getState().fields, pickup: "Sunday afternoon" };
+  engine.resume(reviewed);
+  assert.equal(engine.getState().finished, false);
+  assert.equal(engine.getState().fields.pickup, "Sunday afternoon");
+  assert.equal(engine.getState().micPaused, true, "returning from review cannot reopen the microphone");
+  engine.sendText("Change it to a chair");
+  await tick();
+  assert.equal(sent[2].fields.pickup, "Sunday afternoon");
+  assert.equal(sent[2].history.length, 2, "review must not reset the conversation");
 });
 
 test("ending early keeps a partial draft, and a stopped conversation ignores late callbacks", async () => {

@@ -4,6 +4,7 @@
   receives or stores audio. Ported from frontend/request-flow.js, with the same error handling and timers.
 */
 import { LANG } from "./script.ts";
+import { speakNaturally, type NaturalSpeechRoot } from "./natural-speech.ts";
 
 /** Recognition error codes of the Web Speech API that the engine reacts to. */
 export type ListenError = "not-allowed" | "service-not-allowed" | "no-speech" | "audio-capture" | "network" | "aborted" | "other";
@@ -51,11 +52,11 @@ export const speechTimeout = (text: string) => Math.max(4000, text.length * 95);
 type Root = Record<string, any>;
 
 /** The real implementation, over SpeechRecognition and speechSynthesis. */
-export function createBrowserSpeech(root: Root = globalThis as Root): SpeechPort {
+export function createBrowserSpeech(root: Root = globalThis as Root, options: { naturalVoice?: boolean } = {}): SpeechPort {
   const Recognition = () => root.SpeechRecognition || root.webkitSpeechRecognition;
   const canSpeak = () => !!(root.speechSynthesis && root.SpeechSynthesisUtterance);
 
-  return {
+  const browser: SpeechPort = {
     canListen: () => !!Recognition(),
     canSpeak,
 
@@ -179,6 +180,15 @@ export function createBrowserSpeech(root: Root = globalThis as Root): SpeechPort
           }
         },
       };
+    },
+  };
+  if (!options.naturalVoice) return browser;
+  return {
+    ...browser,
+    canSpeak: () => !!root.Audio || browser.canSpeak(),
+    speak(text, done) {
+      if (!root.Audio || !root.fetch || text.length > 350) return browser.speak(text, done);
+      return speakNaturally(root as unknown as NaturalSpeechRoot, text, done, finished => browser.speak(text, finished));
     },
   };
 }

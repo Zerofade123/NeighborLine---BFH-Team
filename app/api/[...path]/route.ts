@@ -9,6 +9,7 @@ import { VoiceService } from "../../../lib/voice/service";
 
 import { communityApi } from "../../../lib/community/api";
 import { aiReady } from "../../../lib/community/enrichment";
+import { speechReady } from "../../../lib/speech";
 import { areBlocked, createMatches } from "../../../lib/community/service";
 import { validAttributes } from "../../../lib/community/matching";
 import { knownPlaces, radiusChoices } from "../../../lib/community/places";
@@ -43,7 +44,7 @@ async function handle(request:Request, payload?:Record<string,any>) {
  const user=await getUser();
  if(parts[0]==="session" && request.method==="GET") {
   const profile=user&&db?await db.prepare("SELECT area,radius_miles FROM profiles WHERE user_id=?").bind(user.userId).first<{area:string;radius_miles:number}>().catch(()=>null):null;
-  return json({user:user?{name:firstNameOf(user),email:user.email,area:profile?.area||"",radius:profile?.radius_miles??0}:null,aiAvailable:aiReady(env),places:knownPlaces.map(p=>p.replace(/\b\w/g,c=>c.toUpperCase()))});
+  return json({user:user?{name:firstNameOf(user),email:user.email,area:profile?.area||"",radius:profile?.radius_miles??0}:null,aiAvailable:aiReady(env),naturalVoiceAvailable:!!user&&speechReady(env),places:knownPlaces.map(p=>p.replace(/\b\w/g,c=>c.toUpperCase()))});
  }
  if(!db) return json({error:"Shared storage is being prepared. Please try again shortly."},503);
  if(parts[0]==="listings" && parts.length===1 && request.method==="GET") {

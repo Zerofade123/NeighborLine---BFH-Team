@@ -9,6 +9,7 @@
   lib/client/talk/useTalk.ts wraps this for React.
 */
 import { requestConversationTurn, isRefusal } from "../enrichment.ts";
+import { ApiError } from "../api.ts";
 import type { ConversationTurnPayload, ConversationTurnResult } from "../types.ts";
 import { buildDraft, keepDraft, type RequestDraft } from "./draft.ts";
 import { acknowledgements, changeOfMind, cleanItem, CLOSING, emptyAnswers, nextIndex, OPENING, questions, skipWords, type TalkAnswers } from "./script.ts";
@@ -49,12 +50,17 @@ export interface TalkState {
   voiceSupported: boolean;
   /** True when the microphone cannot be used: the person types instead. */
   micBlocked: boolean;
+  /** The person turned voice off. Only an explicit tap may enable it again. */
+  micPaused: boolean;
   /** True once the server refused a banned item in this conversation. */
   refused: boolean;
-  /** The request to review. Set when `finished` is true; partial when the person ended early. */
+  /** A ready request while AI chat stays open, or the complete/partial request on review. */
   draft: RequestDraft | null;
   /** Why the draft is incomplete, when the person ended early. */
   draftError: string | null;
+  /** Live AI stopped; the person chooses retry, guided questions, or review. */
+  aiError: string | null;
+  canRetryAi: boolean;
 }
 
 export interface TalkUser {
@@ -67,6 +73,8 @@ export interface TalkOptions {
   user: TalkUser | null;
   /** True when the server has an AI provider (session.aiAvailable). */
   aiAvailable: boolean;
+  /** Authenticated, enabled server speech. Browser voice remains the fallback. */
+  naturalVoice?: boolean;
   /** Replace browser speech, for tests. */
   speech?: SpeechPort;
   /** Replace the AI call, for tests. Defaults to requestConversationTurn. */
@@ -76,6 +84,8 @@ export interface TalkOptions {
 }
 
 export interface StartOptions {
+  /** false when starting by typing: do not open the microphone or autoplay speech. */
+  microphone?: boolean;
   /** Neighborhood to search in. Defaults to the person's My area. */
   area?: string;
   /** First name to show neighbors. Defaults to the person's name. */
@@ -91,7 +101,11 @@ export interface TalkEngine {
   start(options?: StartOptions): void;
   /** Send a typed answer. Ignored while Ayllo is thinking. */
   sendText(text: string): void;
-  /** The orb was tapped: skip Ayllo's speech, stop listening and send, or open the microphone. */
+  retryAi(): void;
+  useGuided(): void;
+  /** Return from review without resetting the conversation or reviewed edits. */
+  resume(fields?: TalkAnswers): void;
+  /** Toggle voice off/on. Turning it off aborts partial audio and persists across turns. */
   interrupt(): void;
   /** Stop the microphone and the voice without ending the conversation (tab hidden, page covered). */
   pause(): void;
@@ -105,8 +119,8 @@ const MAX_AI_TURNS = 7;
 
 const statusFor = (phase: TalkPhase, micBlocked: boolean): string =>
   ({
-    listening: "Listening… tap when you’re done",
-    speaking: "Ayllo is speaking · tap to skip",
+    listening: "Listening… tap to turn the microphone off",
+    speaking: "Ayllo is speaking · tap to pause voice",
     thinking: "Ayllo is thinking…",
     idle: micBlocked ? "Type your answer below" : "Tap the microphone to answer",
     error: micBlocked ? "Type your answer below" : "Tap the microphone to try again",
@@ -114,9 +128,9 @@ const statusFor = (phase: TalkPhase, micBlocked: boolean): string =>
 
 const orbLabelFor = (phase: TalkPhase, micBlocked: boolean): string =>
   ({
-    listening: "Stop listening and send",
-    speaking: "Skip and answer now",
-    thinking: "Please wait",
+    listening: "Turn microphone off",
+    speaking: "Turn microphone off",
+    thinking: "Turn microphone off",
     idle: micBlocked ? "Microphone unavailable. Type your answer" : "Start talking",
     error: micBlocked ? "Microphone unavailable. Type your answer" : "Try the microphone again",
   })[phase];
@@ -131,7 +145,7 @@ const listenFailures: Record<Exclude<ListenError, "aborted">, { message: string;
 };
 
 export function createTalkEngine(options: TalkOptions): TalkEngine {
-  const speech = options.speech ?? createBrowserSpeech();
+  const speech = options.speech ?? createBrowserSpeech(undefined, { naturalVoice: options.naturalVoice });
   const sendTurn = options.sendTurn ?? requestConversationTurn;
   const base = options.base ?? {};
   const listeners = new Set<() => void>();
@@ -143,10 +157,12 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
   let lastQuestion = "";
   let history: { q: string; a: string }[] = [];
   let generation = 0;
+  let audioGeneration = 0;
   let captionId = 0;
   let listening: ListenHandle | null = null;
   let speaking: SpeakHandle | null = null;
   let pendingCaption: number | null = null;
+  let pendingAnswer: string | null = null;
 
   const voiceSupported = speech.canListen();
   let state: TalkState = {
@@ -161,9 +177,12 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
     orbLabel: voiceSupported ? "Start talking" : "Microphone unavailable. Type your answer",
     voiceSupported,
     micBlocked: !voiceSupported,
+    micPaused: false,
     refused: false,
     draft: null,
     draftError: null,
+    aiError: null,
+    canRetryAi: false,
   };
 
   function set(patch: Partial<TalkState>): void {
@@ -176,8 +195,10 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
     set({
       phase,
       error: phase === "error" ? (message ?? "Something went wrong.") : null,
-      status: phase === "error" ? statusFor(phase, micBlocked) : (message ?? statusFor(phase, micBlocked)),
-      orbLabel: orbLabelFor(phase, micBlocked),
+      status: state.micPaused && !micBlocked && !state.finished
+        ? "Microphone off · " + (phase === "thinking" ? "Ayllo is thinking. You can turn the microphone on when you are ready." : "Tap to turn it on, or type your answer below.")
+        : phase === "error" ? statusFor(phase, micBlocked) : (message ?? statusFor(phase, micBlocked)),
+      orbLabel: state.micPaused && !micBlocked ? "Turn microphone on" : orbLabelFor(phase, micBlocked),
     });
   }
 
@@ -192,6 +213,7 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
   }
 
   function stopVoice(): void {
+    audioGeneration++;
     const handle = listening;
     listening = null;
     handle?.abort();
@@ -219,12 +241,13 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
 
   function speak(text: string, then: () => void): void {
     const current = generation;
+    const audio = audioGeneration;
     const done = () => {
-      if (current !== generation) return;
+      if (current !== generation || audio !== audioGeneration) return;
       speaking = null;
       then();
     };
-    if (!speech.canSpeak()) {
+    if (state.micPaused || !speech.canSpeak()) {
       done();
       return;
     }
@@ -234,14 +257,16 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
 
   function listen(): void {
     if (!state.started || state.finished) return;
-    if (state.micBlocked) {
+    if (state.micBlocked || state.micPaused) {
       setPhase("idle");
       return;
     }
     const current = generation;
+    const audio = audioGeneration;
+    let ended = false;
     const handle = speech.listen({
       onInterim(text) {
-        if (current !== generation) return;
+        if (ended || current !== generation || audio !== audioGeneration || state.micPaused) return;
         if (pendingCaption === null) pendingCaption = caption("you", text, { pending: true });
         else {
           const id = pendingCaption;
@@ -249,7 +274,8 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
         }
       },
       onEnd({ heard, error }) {
-        if (current !== generation) return;
+        if (ended || current !== generation || audio !== audioGeneration || state.micPaused) return;
+        ended = true;
         listening = null;
         const id = pendingCaption;
         pendingCaption = null;
@@ -268,11 +294,13 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
       },
     });
     if (handle === "unsupported") {
+      ended = true;
       set({ micBlocked: true });
       setPhase("idle");
       return;
     }
     if (handle === "failed") {
+      ended = true;
       setPhase("error", "The microphone could not start. Tap to try again, or type below.");
       return;
     }
@@ -280,9 +308,36 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
     setPhase("listening");
   }
 
+  function pauseVoice(): void {
+    set({ micPaused: true });
+    if (state.phase === "thinking") {
+      // Keep the useful AI response, but retire all audio callbacks and never reopen voice.
+      stopVoice();
+      setPhase("thinking");
+      return;
+    }
+    cleanup();
+    if (state.draft && state.mode === "script") set({ finished: true });
+    setPhase("idle", state.draft ? "Your request is ready to review" : undefined);
+  }
+
   // ---- The two brains ----
   function answer(text: string): void {
-    if (state.mode === "ai") void aiTurn(text);
+    // A spoken pause is a control, never a value for the next request field.
+    if (/^(?:(?:okay|ok|please)[, ]+)?(?:stop(?: talking| listening)?|pause|wait(?: a (?:second|minute|moment))?|hold on|not now|cancel(?: that)?|never mind)[.!]*$/i.test(text.trim())) {
+      pauseVoice();
+      caption("note", "Paused. Nothing changed. Turn the microphone on or type whenever you’re ready.");
+      return;
+    }
+    if (state.mode === "ai") {
+      // Preserve an unanswered turn as context when the person changes what
+      // they say. Retrying bypasses this path and sends the original once.
+      if (pendingAnswer !== null) {
+        history.push({ q: lastQuestion.slice(0, 350), a: pendingAnswer });
+        pendingAnswer = null;
+      }
+      void aiTurn(text);
+    }
     else scriptTurn(text);
   }
 
@@ -290,6 +345,15 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
     const question = questions[index];
     if (!question) {
       finish();
+      return;
+    }
+    // Guided mode cannot interpret open conversation. Never save an obvious
+    // greeting, question or hesitation as an item, size, place or first name.
+    const value = text.trim();
+    if (/^(?:hi|hello|hey|how are you|thanks|thank you|i (?:don[’']t know|am not sure)|i[’']m not sure|not sure|maybe|that[’']s wrong|that is wrong|something else|actually)[.!?]*$/i.test(value)
+      || /\?$/.test(value) || /^(?:what|who|why|how|where|when|can (?:you|i)|could (?:you|i)|do you|are you|tell me|explain)\b/i.test(value)
+      || /\b(?:what do you mean|i (?:don[’']t|do not) understand)\b/i.test(value)) {
+      ask("I’m using guided questions, so I can’t interpret that reliably. Nothing changed. " + question.question);
       return;
     }
     const change = question.key !== "item" && text.trim().match(changeOfMind);
@@ -322,10 +386,13 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
 
   async function aiTurn(text: string): Promise<void> {
     if (turns > MAX_AI_TURNS) {
-      finish();
+      pendingAnswer = text;
+      aiFailed("This conversation has reached its turn limit. Review what we have, or choose guided questions to add more.", false);
       return;
     }
     const current = generation;
+    pendingAnswer = text;
+    set({ aiError: null, canRetryAi: false, draft: null });
     setPhase("thinking");
     try {
       const fields: TalkAnswers = { ...emptyAnswers };
@@ -333,11 +400,12 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
       const data = await sendTurn({ answer: text, question: lastQuestion, fields, turn: turns, history: history.slice(-14) });
       if (current !== generation) return;
       if (!data.turn) {
-        toScript(data.message);
+        aiFailed(data.message || "Ayllo couldn’t reply right now. Your answer is still in the conversation.");
         return;
       }
       // The model sees the whole conversation, so it can tell when the person changes their mind.
       history.push({ q: lastQuestion.slice(0, 350), a: text.slice(0, 1000) });
+      pendingAnswer = null;
       answers = { ...answers, ...data.turn.fields };
       turns++;
       syncFields();
@@ -349,13 +417,23 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
       }
       ask(data.turn.question, refusal ? { refusal: true } : {});
     } catch (error) {
-      if (current === generation) toScript(error instanceof Error ? error.message : "");
+      if (current === generation) aiFailed(error instanceof Error ? error.message : "Ayllo couldn’t reply right now.", !(error instanceof ApiError && [401, 429].includes(error.status)));
     }
   }
 
-  function toScript(reason?: string): void {
-    set({ mode: "script" });
-    caption("note", "Live AI couldn’t answer" + (reason ? ": " + reason : ".") + " I’ll continue with a few set questions.");
+  function aiFailed(reason: string, retryable = true): void {
+    stopVoice();
+    set({ aiError: reason, canRetryAi: retryable });
+    setPhase("idle", "Live AI paused · choose how to continue below");
+    caption("note", reason + " Nothing was added to your request. Choose how to continue below.");
+  }
+
+  function useGuided(): void {
+    if (!state.started || state.finished || state.phase === "thinking") return;
+    cleanup();
+    pendingAnswer = null;
+    set({ mode: "script", aiError: null, canRetryAi: false });
+    caption("note", "You chose guided questions. These are fixed questions, not live AI. Any unanswered message stays in the conversation; only the answers you give next will be added.");
     index = nextIndex(answers, 0);
     if (index >= questions.length) {
       finish();
@@ -367,10 +445,10 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
   function finish(): void {
     const result = buildDraft(answers, base);
     if (result.error) {
-      set({ mode: "script" });
       index = nextIndex(answers, 0);
       if (index < questions.length) {
-        ask("Almost done. " + questions[index].question);
+        if (state.mode === "ai") aiFailed("Ayllo’s reply was missing required information. Use guided questions, or review and edit it.", false);
+        else ask("Almost done. " + questions[index].question);
         return;
       }
     }
@@ -380,10 +458,16 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
     }
     const draft = result.draft;
     set({ draft, draftError: null });
+    if (state.mode === "ai") lastQuestion = CLOSING;
     caption("ayllo", CLOSING);
     speak(CLOSING, () => {
-      set({ finished: true });
-      setPhase("idle", "Your request is ready to review");
+      if (state.mode === "ai") {
+        // A complete draft is an invitation to review, not the end of the chat.
+        listen();
+      } else {
+        set({ finished: true });
+        setPhase("idle", "Your request is ready to review");
+      }
     });
   }
 
@@ -404,6 +488,7 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
       index = 0;
       turns = 0;
       history = [];
+      pendingAnswer = null;
       lastQuestion = "";
       const mode: TalkMode = startOptions.mode ?? (options.user && options.aiAvailable ? "ai" : "script");
       set({
@@ -414,9 +499,12 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
         fields: { ...answers },
         error: null,
         micBlocked: !speech.canListen(),
+        micPaused: startOptions.microphone === false,
         refused: false,
         draft: null,
         draftError: null,
+        aiError: null,
+        canRetryAi: false,
       });
       const hello = answers.name ? "Hi " + answers.name + "! " : "Hi! ";
       if (mode === "ai") {
@@ -434,7 +522,7 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
     sendText(text) {
       const value = String(text ?? "").trim().slice(0, 1000);
       if (!value || !state.started || state.finished || state.phase === "thinking") return;
-      if (state.draft) {
+      if (state.draft && state.mode === "script") {
         // The closing line is being spoken: go straight to the summary.
         cleanup();
         set({ finished: true });
@@ -448,25 +536,41 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
       answer(value);
     },
 
+    retryAi() {
+      if (!state.canRetryAi || state.phase === "thinking" || state.finished || pendingAnswer === null) return;
+      void aiTurn(pendingAnswer);
+    },
+
+    useGuided,
+
+    resume(fields) {
+      if (!state.started || !state.finished || state.mode !== "ai") return;
+      cleanup();
+      if (fields) {
+        for (const question of questions) answers[question.key] = String(fields[question.key] ?? "").trim().slice(0, question.max);
+      }
+      set({ finished: false, draft: null, draftError: null, aiError: null, canRetryAi: false, micPaused: true });
+      syncFields();
+      ask("Your draft is still here. What would you like to change?");
+    },
+
     interrupt() {
-      if (!state.started || state.finished) return;
-      if (state.phase === "speaking") {
-        speaking?.skip(); // the speech callback then opens the microphone
+      if (!state.started || state.finished || state.micBlocked) return;
+      if (!state.micPaused && ["speaking", "listening", "thinking"].includes(state.phase)) {
+        pauseVoice();
         return;
       }
-      if (state.phase === "listening") {
-        listening?.stop();
+      set({ micPaused: false });
+      if (state.phase === "thinking") {
+        setPhase("thinking");
         return;
       }
-      if (state.phase === "thinking" || state.micBlocked) return;
       listen();
     },
 
     pause() {
-      if (!state.started || state.finished || state.phase === "thinking") return;
-      cleanup();
-      if (state.draft) set({ finished: true });
-      setPhase("idle", state.draft ? "Your request is ready to review" : undefined);
+      if (!state.started || state.finished) return;
+      pauseVoice();
     },
 
     end() {

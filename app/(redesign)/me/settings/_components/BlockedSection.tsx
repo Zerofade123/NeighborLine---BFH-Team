@@ -22,7 +22,7 @@ export function BlockedSection() {
   const blocks = useBlocks();
 
   return (
-    <Section title="Blocked neighbors" description="You and a blocked neighbor don't see each other's posts or requests.">
+    <Section title="Blocked neighbors" headingLevel={3} description="While signed in, you and a blocked neighbor don't see each other's posts or requests.">
       {blocks.data?.length ? (
         <Card as="div" className={styles.card}>
           <ul className={styles.rows}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ayllo/Button";
 import { Card, Notice } from "@/components/ayllo/Card";
@@ -10,7 +10,7 @@ import { StatusLine, statusProps } from "@/components/ayllo/StatusLine";
 import { useToast } from "@/components/ayllo/Toast";
 import { relativeTime } from "@/lib/client/format";
 import { useCallJobs } from "@/lib/client/hooks";
-import { callInProgress, callSentence, canRetryCall, statusForCall } from "@/lib/client/status";
+import { callSentence, canRetryCall, statusForCall } from "@/lib/client/status";
 import type { CallJob } from "@/lib/client/types";
 import { retryCall } from "@/lib/client/voice";
 
@@ -20,16 +20,11 @@ import { useErrorMessage } from "./useErrorMessage";
 
 /** Call history, newest first, with one retry for a failed or unanswered call. */
 export function CallsSection() {
-  // Poll every 10 s only while a call is being placed.
-  const [live, setLive] = useState(false);
-  const calls = useCallJobs(live);
-  const jobs = calls.data?.jobs;
-  useEffect(() => {
-    setLive(!!jobs?.some(callInProgress));
-  }, [jobs]);
+  // Settings only mounts this section while history is expanded.
+  const calls = useCallJobs(true);
 
   return (
-    <Section title="Call history" description="Every phone introduction Ayllo placed for you.">
+    <Section title="Call history" headingLevel={3} description="Every phone introduction Ayllo placed for you.">
       {calls.data?.jobs.length ? (
         <Card as="div" className={styles.card}>
           <ul className={styles.rows}>

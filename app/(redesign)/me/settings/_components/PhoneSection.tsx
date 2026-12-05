@@ -14,7 +14,7 @@ export function PhoneSection() {
   const phone = usePhoneProfile();
 
   return (
-    <Section title="Phone and calls" description="Phone optional. Calls only if you opt in.">
+    <Section title="Your phone & call preferences" headingLevel={3} description="First verify your number. Then choose when Ayllo may call you, and unpause calls only if you want introductions.">
       {phone.error && !phone.data ? (
         <SectionError title="Your phone settings didn't load" message={phone.error.message} onRetry={phone.refresh} />
       ) : (

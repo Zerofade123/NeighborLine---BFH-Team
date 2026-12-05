@@ -33,10 +33,14 @@ export function AccountSection() {
   }
 
   return (
-    <Section title="Account">
+    <Section title="Account" headingLevel={3}>
       <Card as="div" className={styles.card}>
         <div className={styles.stack}>
           <dl className={styles.facts}>
+            <div>
+              <dt className={styles.meta}>First name</dt>
+              <dd>{user?.name || "Neighbor"}</dd>
+            </div>
             <div>
               <dt className={styles.meta}>Email</dt>
               <dd className={styles.email}>{user?.email || "No email on this account"}</dd>
@@ -48,7 +52,7 @@ export function AccountSection() {
             </Notice>
           ) : null}
           <div className={styles.actions}>
-            <Button iconStart="logout" loading={busy} onClick={signOut}>
+            <Button variant="quiet" iconStart="logout" loading={busy} onClick={signOut}>
               Sign out
             </Button>
           </div>

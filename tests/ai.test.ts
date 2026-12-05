@@ -198,14 +198,14 @@ test('complete() routes to the selected provider and makes no request when AI is
 
 // The same scenarios run on each provider: the limits live in enrichment.ts, so they must hold whoever answers.
 for(const kind of kinds){
-  const answer=(value:unknown)=>(async()=>kind.reply(value)) as any;
+  const answer=(value:unknown)=>(async()=>kind.reply(value&&typeof value==='object'&&'ready' in value?{intent:'request',...value}:value)) as any;
   const failing:any[]=[(async()=>{throw new Error('timeout')}),(async()=>Response.json({error:'overloaded'},{status:kind.name==='anthropic'?529:429})),answer('not json')];
 
   test(kind.name+': guideRequest works end to end, keeps profile fields and enforces limits and the stop rule',async()=>{
     const fields={item:'a chair',details:'',area:'Harlem',pickup:'',name:'Maya'};
     const history=[{q:'How can I help you today?',a:'A chair'}];
     const input={answer:'phone',question:'Any color?',fields,turn:1,history};
-    const {calls,fetcher}=recorder(()=>kind.reply({question:' Got it, a phone instead. Any model or size? ',ready:false,fields:{...fields,item:' a phone ',area:''}}));
+    const {calls,fetcher}=recorder(()=>kind.reply({intent:'request',question:' Got it, a phone instead. Any model or size? ',ready:false,fields:{...fields,item:' a phone ',area:''}}));
     assert.equal(await guideRequest({},input,fetcher),null);
     assert.equal(await guideRequest({...kind.env,AI_ENABLED:'false'},input,fetcher),null);assert.equal(calls.length,0);
     const reply=await guideRequest(kind.env,input,fetcher);
@@ -224,9 +224,15 @@ for(const kind of kinds){
     assert.equal(await guideRequest(kind.env,input,answer({question:'Ready',ready:'yes',fields:filled})),null);
     assert.equal((await guideRequest(kind.env,input,answer({question:'Review your summary',ready:true,fields:filled})))?.question,'Review your summary');
     const stopped=await guideRequest(kind.env,input,answer({question:'Any drawers?',ready:false,fields:filled}));
-    assert.equal(stopped?.ready,true,'A complete summary must stop the conversation');assert.ok(stopped?.question.includes('Check your summary'));
+    assert.equal(stopped?.ready,false,'Filled fields must not override an unresolved clarification');assert.equal(stopped?.question,'Any drawers?');
     assert.equal((await guideRequest(kind.env,input,answer({question:'Any size preference?',ready:false,fields:requiredOnly})))?.ready,false,'Early turns may still ask optional questions');
-    assert.equal((await guideRequest(kind.env,{...input,turn:5},answer({question:'Any size preference?',ready:false,fields:requiredOnly})))?.ready,true,'Late turns finish once required facts exist');
+    assert.equal((await guideRequest(kind.env,{...input,turn:5},answer({question:'Any size preference?',ready:false,fields:requiredOnly})))?.ready,false,'Turn count must not force review over a clarification');
+    for(const intent of ['out_of_scope','smalltalk']){
+      const detour=await guideRequest(kind.env,input,answer({intent,question:'I can help with your item request instead.',ready:true,fields:filled}));
+      assert.deepEqual(detour?.fields,fields,'A detour cannot replace the request with generated fields');
+      assert.equal(detour?.ready,false);
+    }
+    assert.equal((await guideRequest(kind.env,input,answer({intent:'clarification',question:'Pickup is arranged with a giver.',ready:true,fields:filled})))?.ready,false);
     for(const fetcher of failing)assert.equal(await guideRequest(kind.env,input,fetcher),null);
   });
 

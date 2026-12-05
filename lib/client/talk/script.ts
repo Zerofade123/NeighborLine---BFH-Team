@@ -1,3 +1,4 @@
+import { AYLLO_OPENING, AYLLO_REVIEW_LINE } from "../../ayllo/personality.ts";
 /*
   Talk to Ayllo: the set questions and the small language rules around them.
   Ported from frontend/request-flow.js. Framework-free.
@@ -16,7 +17,7 @@ export interface TalkQuestion {
 }
 
 export const questions: TalkQuestion[] = [
-  { key: "item", question: "How can I help you today? You can ask for anything, like a phone, a coat or a chair.", max: 90, required: true },
+  { key: "item", question: AYLLO_OPENING, max: 90, required: true },
   { key: "details", question: "Anything a neighbor should know, like the size or color? You can say skip.", max: 1000 },
   // Filled from My area, so normally never asked.
   { key: "area", question: "Which neighborhood should I look in? Just the neighborhood, not your address.", max: 60, required: true },
@@ -51,6 +52,6 @@ export function nextIndex(answers: TalkAnswers, from: number): number {
   return index;
 }
 
-export const OPENING = "How can I help you today? You can ask for anything, like a phone, a coat or a chair.";
-export const CLOSING = "Thanks! Here’s your request. Check it, then publish when you’re ready.";
+export const OPENING = AYLLO_OPENING;
+export const CLOSING = AYLLO_REVIEW_LINE;
 export const acknowledgements = ["Got it. ", "Thanks. ", "Okay. "];

@@ -3,6 +3,7 @@ import type { ButtonHTMLAttributes, Ref } from "react";
 import { Icon, type IconName } from "./Icon";
 import styles from "./VoiceOrb.module.css";
 import { cx } from "./cx";
+import { VoiceOrbArt } from "./VoiceOrbArt";
 
 export type VoiceOrbState = "idle" | "listening" | "thinking" | "speaking" | "error";
 
@@ -13,6 +14,10 @@ export interface VoiceOrbProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
   label: string;
   /** One line under the state name: `status` from useTalk(), or the error text. */
   hint?: string;
+  /** Explicit state text, e.g. "Microphone off" after the person pauses. */
+  stateLabel?: string;
+  /** Paused by the person: no activity rings and a muted microphone icon. */
+  paused?: boolean;
   /** lg 160 px for the Talk screen, md 96 px for the landing hero, sm 56 px inline. */
   size?: "sm" | "md" | "lg";
   /** Called on tap: `interrupt` from useTalk(), or `start` before the conversation begins. */
@@ -43,14 +48,16 @@ const stateIcons: Record<VoiceOrbState, IconName> = {
  * The only place in the product where gradients are allowed. The state is always written
  * as text too, so it never depends on color or motion.
  */
-export function VoiceOrb({ state, label, hint, size = "lg", onPress, hideText = false, className, disabled, ref, ...rest }: VoiceOrbProps) {
+export function VoiceOrb({ state, label, hint, stateLabel, paused = false, size = "lg", onPress, hideText = false, className, disabled, ref, ...rest }: VoiceOrbProps) {
   return (
-    <div className={cx(styles.wrap, styles[size], styles[state], className)}>
+    <div className={cx(styles.wrap, styles[size], styles[state], paused && styles.paused, className)}>
       <button ref={ref} type="button" className={styles.orb} aria-label={label} disabled={disabled} onClick={onPress} {...rest}>
         <span className={styles.halo} aria-hidden="true" />
         <span className={styles.halo2} aria-hidden="true" />
         <span className={styles.core} aria-hidden="true">
-          {state === "speaking" ? (
+          <VoiceOrbArt />
+          <span className={styles.signal}>
+          {paused ? <Icon name="micOff" className={styles.glyph} /> : state === "speaking" ? (
             <span className={styles.bars}>
               <span />
               <span />
@@ -67,16 +74,17 @@ export function VoiceOrb({ state, label, hint, size = "lg", onPress, hideText = 
           ) : (
             <Icon name={stateIcons[state]} className={styles.glyph} />
           )}
+          </span>
         </span>
       </button>
       {hideText ? (
         <span className="ayllo-sr-only" role="status">
-          {stateNames[state]}
+          {stateLabel ?? stateNames[state]}
         </span>
       ) : (
         <div className={styles.text}>
           <p className={styles.state} role="status">
-            {stateNames[state]}
+            {stateLabel ?? stateNames[state]}
           </p>
           {hint ? <p className={styles.hint}>{hint}</p> : null}
         </div>

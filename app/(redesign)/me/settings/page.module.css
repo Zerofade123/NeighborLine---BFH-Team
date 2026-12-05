@@ -18,10 +18,37 @@
 
 /* Anchored sections stop below the sticky navigation. */
 .anchor {
-  scroll-margin-top: calc(var(--nav-height) + var(--space-2));
+  scroll-margin-top: calc(var(--nav-height) + var(--space-10));
 }
 
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-block: var(--space-3) var(--space-5);
+}
+
+.shortcuts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding-inline: var(--space-2);
+  border: var(--border);
+  border-radius: var(--radius-full);
+  color: var(--color-primary);
+  background: var(--color-surface);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-13);
+  text-decoration: none;
+}
+
+.shortcuts a:hover { background: var(--color-primary-soft); }
+.history { margin-top: var(--space-3); }
+.history summary { cursor: pointer; padding-block: var(--space-2); font-weight: var(--weight-semibold); color: var(--color-primary); }
+.history[open] summary { margin-bottom: var(--space-2); }
+
 @media (min-width: 1024px) {
+  .anchor { scroll-margin-top: calc(var(--nav-height) + var(--space-2)); }
   .layout {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     align-items: start;

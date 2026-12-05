@@ -89,7 +89,7 @@ export function AppShellView({ user, unread, pathname, onSignOut, contained = fa
   const accountItems: MenuItem[] = [
     { id: "me", label: "My items", icon: "gift", href: routes.me },
     { id: "needs", label: "My needs", icon: "search", href: routes.needs },
-    { id: "ask", label: "Request an item", icon: "search", href: routes.ask },
+    { id: "ask", label: "Request an item", icon: "plus", href: routes.ask },
     { id: "settings", label: "Settings", icon: "user", href: routes.settings },
     { id: "signout", label: "Sign out", icon: "logout", onSelect: onSignOut, separated: true },
   ];
@@ -122,8 +122,8 @@ export function AppShellView({ user, unread, pathname, onSignOut, contained = fa
 
           {!focus && !onLogin ? (
             <div className={styles.postActions} role="group" aria-label="Give or request an item">
-              <Button href={routes.ask} variant="secondary" size="sm" iconStart="search">Request an item</Button>
-              <Button href={routes.give} variant="primary" size="sm" iconStart="gift">Give an item</Button>
+              <Button href={routes.ask} variant="primary" size="sm" iconStart="plus">Request an item</Button>
+              <Button href={routes.give} variant="secondary" size="sm" iconStart="gift">Give an item</Button>
             </div>
           ) : null}
 

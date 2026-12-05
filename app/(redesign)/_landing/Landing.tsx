@@ -74,7 +74,7 @@ function LandingView() {
           <p className={styles.subline}>Free textbooks, food and everyday things, shared between CUNY students and neighbors.</p>
 
           <div className={styles.give}>
-            <Button href={routes.ask} variant="primary" iconStart="search">Request an item</Button>
+            <Button href={routes.ask} variant="primary" iconStart="plus">Request an item</Button>
             <Button href={routes.give} variant="secondary" iconStart="gift">Give an item</Button>
           </div>
 

@@ -48,6 +48,8 @@ export interface Session {
   user: SessionUser | null;
   /** True when the server has an AI provider configured. */
   aiAvailable: boolean;
+  /** Natural AI-generated speech configured for this signed-in session. */
+  naturalVoiceAvailable?: boolean;
   /** NYC neighborhoods Ayllo can place on the map, for the neighborhood datalist. */
   places: string[];
 }

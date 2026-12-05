@@ -21,7 +21,8 @@
     "test:integration": "node scripts/test-integration.mjs",
     "seed": "node scripts/seed.mjs",
     "test:flow": "node --experimental-strip-types --test tests/flow.test.ts",
-    "test:talk": "node --experimental-strip-types --test tests/talk.test.ts"
+    "test:natural-voice": "node --experimental-strip-types --test tests/natural-voice.test.ts",
+    "test:talk": "node --experimental-strip-types --test tests/talk.test.ts tests/mic-toggle.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

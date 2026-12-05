@@ -32,7 +32,7 @@ import styles from "./TalkScreen.module.css";
  */
 export function TalkScreen() {
   const talk = useTalk();
-  const { user } = useSession();
+  const { user, naturalVoiceAvailable } = useSession();
   const [area, setArea] = useState("");
   const [areaError, setAreaError] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -83,7 +83,7 @@ export function TalkScreen() {
     const value = text.trim();
     if (!value || thinking) return;
     // Typing before the first tap starts the conversation with this answer.
-    if (!started) start();
+    if (!started) start({ microphone: false });
     talk.sendText(value);
     setText("");
   }
@@ -116,8 +116,8 @@ export function TalkScreen() {
           autoFocus
           note={talk.draftError ? "You ended before Ayllo had everything. " + talk.draftError + " You can add it below." : null}
           secondary={
-            <Button variant="quiet" size="lg" iconStart="mic" onClick={() => begin({ area: fields.area || undefined, name: fields.name || undefined })}>
-              Keep talking
+            <Button variant="quiet" size="lg" iconStart="mic" onClick={() => talk.mode === "ai" ? talk.resume(fields) : begin({ area: fields.area || undefined, name: fields.name || undefined })}>
+              {talk.mode === "ai" ? "Keep talking" : "Start a new guided request"}
             </Button>
           }
         />
@@ -137,8 +137,8 @@ export function TalkScreen() {
   }
 
   // The orb shows the error state while the microphone is blocked, as long as voice exists at all.
-  const orbState = started && micBlocked && voiceSupported && talk.phase === "idle" ? "error" : talk.phase;
-  const canInterrupt = talk.phase === "speaking" || talk.phase === "listening";
+  const orbState = started && micBlocked && voiceSupported && talk.phase === "idle" ? "error" : talk.micPaused ? "idle" : talk.phase;
+  const canInterrupt = voiceSupported && !micBlocked;
 
   return (
     <div className={styles.screen}>
@@ -150,11 +150,14 @@ export function TalkScreen() {
           <VoiceOrb
             ref={orbRef}
             state={orbState}
+            stateLabel={started && !voiceSupported ? "Typing mode" : started && talk.micPaused && !micBlocked ? "Microphone off" : undefined}
+            paused={started && talk.micPaused && !micBlocked}
+            aria-pressed={started ? !talk.micPaused && !micBlocked : undefined}
             size={started && micBlocked ? "md" : "lg"}
             label={!started && needsArea ? "Start talking" : talk.orbLabel}
             hint={talk.error ?? (!started && needsArea ? "First, where should Ayllo look?" : talk.status)}
             onPress={started ? talk.interrupt : needsArea ? () => submitArea() : () => begin()}
-            disabled={started && (thinking || (micBlocked && talk.phase !== "error"))}
+            disabled={started && micBlocked}
             className={styles.orb}
           />
 
@@ -173,7 +176,7 @@ export function TalkScreen() {
                 <Button variant="primary" size="lg" iconStart="mic" onClick={() => begin()}>
                   Start talking
                 </Button>
-                <p className={styles.small}>Your browser turns your voice into text. Ayllo never records audio.</p>
+                <p className={styles.small}>{naturalVoiceAvailable ? "Ayllo’s voice is AI-generated. Its reply text is sent to OpenAI for speech, with browser voice as a fallback. Your browser turns your answers into text; Ayllo does not store your audio." : "Your browser turns your voice into text and reads the replies aloud. Ayllo does not store your audio."}</p>
               </div>
             )
           ) : null}
@@ -185,7 +188,7 @@ export function TalkScreen() {
             </p>
           ) : started && micBlocked ? (
             <Notice tone="warning" className={styles.notice}>
-              The microphone is blocked. Allow it in your browser, or type your answers.
+              {talk.error || "Voice input is unavailable right now. You can keep typing your answers."}
             </Notice>
           ) : null}
 
@@ -193,18 +196,38 @@ export function TalkScreen() {
             <Notice
               tone="info"
               className={styles.notice}
-              title="Sign in for Ayllo’s live help"
+              title="Want a natural conversation? Sign in"
               action={
                 <Button size="sm" variant="secondary" href={loginHref(routes.talk)}>
                   Sign in
                 </Button>
               }
             >
-              You can talk now: Ayllo will ask a few set questions. You’ll sign in before posting.
+              You’re in guided mode while signed out: it uses fixed questions, not live AI. Sign in to ask follow-up questions and change direction naturally.
             </Notice>
           ) : null}
 
+          {started ? <p className={styles.small} role="status">{talk.mode === "ai" ? talk.aiError ? "Live AI paused" : "Live AI conversation" : "Guided mode · fixed questions, no live AI"}</p> : null}
           {started ? <CaptionFeed captions={talk.captions} userName={talk.fields.name || user?.name} className={styles.feed} placeholder="Ayllo’s first question appears here." /> : null}
+
+          {talk.mode === "ai" && talk.draft ? (
+            <Notice tone="info" title="Your draft is ready to check" className={styles.notice}>
+              <p>Keep talking to make changes, or review the full request. Nothing is published yet.</p>
+              <Button size="sm" variant="primary" onClick={talk.end}>Review my request</Button>
+            </Notice>
+          ) : null}
+
+          {talk.aiError ? (
+            <Notice tone="warning" title="Ayllo couldn’t continue" className={styles.notice}>
+              <p>{talk.aiError}</p>
+              <p>Your last answer is still above. Your request hasn’t changed.</p>
+              <div className={styles.controls}>
+                {talk.canRetryAi ? <Button size="sm" variant="secondary" onClick={talk.retryAi}>Retry my answer</Button> : null}
+                <Button size="sm" variant="quiet" onClick={talk.useGuided}>Use guided questions</Button>
+                <Button size="sm" variant="quiet" onClick={talk.end}>Review and edit</Button>
+              </div>
+            </Notice>
+          ) : null}
 
           {talk.refused ? (
             <Notice
@@ -241,7 +264,7 @@ export function TalkScreen() {
           {started ? (
             <div className={styles.controls}>
               <Button variant="secondary" size="sm" iconStart="stop" onClick={talk.interrupt} disabled={!canInterrupt}>
-                Interrupt
+                {talk.orbLabel}
               </Button>
               <Button variant="quiet" size="sm" iconStart="close" onClick={talk.end}>
                 End
@@ -272,7 +295,7 @@ function Header() {
   return (
     <header className={styles.header}>
       <h1 className={styles.title}>Talk to Ayllo</h1>
-      <p className={styles.lead}>Say what you need, like a textbook for your class or a winter coat. Ayllo asks one short question at a time.</p>
+      <p className={styles.lead}>Tell Ayllo what you need. Ask questions, change your mind, and review your request before posting.</p>
     </header>
   );
 }

@@ -63,6 +63,7 @@ export interface UseSession {
   user: SessionUser | null | undefined;
   signedIn: boolean;
   aiAvailable: boolean;
+  naturalVoiceAvailable: boolean;
   /** Known NYC neighborhoods, for the datalist of the neighborhood field. */
   places: string[];
   loading: boolean;
@@ -81,6 +82,7 @@ export function useSession(): UseSession {
     user,
     signedIn: !!user,
     aiAvailable: !!state.data?.aiAvailable,
+    naturalVoiceAvailable: !!state.data?.naturalVoiceAvailable,
     places: state.data?.places ?? NO_PLACES,
     loading: state.loading,
     error: state.error,

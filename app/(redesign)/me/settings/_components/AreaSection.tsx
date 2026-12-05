@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ayllo/Button";
 import { Card } from "@/components/ayllo/Card";
@@ -29,18 +29,16 @@ export function AreaSection() {
   const errorMessage = useErrorMessage();
   const listId = useId();
 
-  const [area, setArea] = useState("");
-  const [radius, setRadius] = useState<Radius>(3);
+  const [typedArea, setArea] = useState<string | null>(null);
+  const [pickedRadius, setRadius] = useState<Radius | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Fill the form once the session arrives, and again after a save changes it.
+  // Use the saved profile until the person edits. Refreshes never replace unsaved input.
   const savedArea = user?.area ?? "";
   const savedRadius = user?.radius ?? 3;
-  useEffect(() => {
-    setArea(savedArea ? placeLabel(savedArea) : "");
-    setRadius(savedArea ? savedRadius : 3);
-  }, [savedArea, savedRadius]);
+  const area = typedArea ?? (savedArea ? placeLabel(savedArea) : "");
+  const radius = pickedRadius ?? (savedArea ? savedRadius : 3);
 
   const { campuses, neighborhoods } = useMemo(() => orderPlaces(places), [places]);
   const quickPicks = campuses.slice(0, 4);
@@ -58,6 +56,8 @@ export function AreaSection() {
     try {
       await saveArea(value, radius);
       await Promise.all([refreshSession(), refreshAfterChange()]);
+      setArea(null);
+      setRadius(null);
       toast.success("Saved. Ayllo is checking your matches again.");
     } catch (failure) {
       setError(errorMessage(failure, "Your area could not be saved. Please try again."));
@@ -67,7 +67,7 @@ export function AreaSection() {
   }
 
   return (
-    <Section title="My area" description="Ayllo shows you items within reach of this place.">
+    <Section title="My area" headingLevel={3} description="Ayllo shows you items within reach of this place.">
       <Card as="div" className={styles.card}>
         {user === undefined ? (
           <SectionLoading label="Loading your area" />
