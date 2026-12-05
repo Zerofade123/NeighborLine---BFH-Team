@@ -1,11 +1,14 @@
 import { areBlocked, currentMatches, createMatches } from "./service.ts";
-import { aiReady, suggestAttributes, draftRequest, guideRequest, type MatchingEnvironment } from "./enrichment.ts";
+import { aiReady, suggestAttributes, draftRequest, guideRequest } from "./enrichment.ts";
+import type { Db } from "../platform/db.ts";
 import { validAttributes } from "./matching.ts";
 import { prohibitedItem, prohibitedMessage } from "./prohibited.ts";
 
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const clean=(value:any,max:number)=>typeof value==="string"&&value.trim().length<=max?value.trim():null;
-export async function communityApi(request:Request,parts:string[],userId:string,db:D1Database,env:MatchingEnvironment,data:any){
+// The environment is passed through to the AI layer untouched; that layer owns its shape.
+type MatchingEnvironment=Parameters<typeof aiReady>[0];
+export async function communityApi(request:Request,parts:string[],userId:string,db:Db,env:MatchingEnvironment,data:any){
   const method=request.method;
   if(parts[0]==="matches"){
     if(method==="GET"&&parts.length===1){const matches=await currentMatches(db,userId);return json({matches,unread:matches.filter(m=>!m.read).length,delivery:"in-app",aiSuggestionsAvailable:aiReady(env)})}
@@ -44,7 +47,7 @@ export async function communityApi(request:Request,parts:string[],userId:string,
         return json({available:true,turn:{question:prohibitedMessage,ready:false,fields:kept},message:"This item can't be requested on Ayllo."});
       }
       const day=Math.floor(Date.now()/86400000),id=userId+":"+day;
-      const quota=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=count+1 WHERE count<10").bind(id,userId,day).run();
+      const quota=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=ai_usage.count+1 WHERE ai_usage.count<10").bind(id,userId,day).run();
       if(!quota.meta.changes)return json({error:"The AI conversation allowance was reached. Your draft is safe; continue with the guided demo or type instead."},429);
       const turn=await guideRequest(env,{answer,question,fields:Object.fromEntries(Object.keys(limits).map(k=>[k,fields[k].trim()])) as any,turn:data.turn,history:history.map((h:any)=>({q:h.q.trim(),a:h.a.trim()}))});
       return json({available:true,turn,message:turn?"Review what Ayllo understood before publishing.":"AI could not respond. Your answer is still here; try again, use the guided demo or switch to typing."});
@@ -55,7 +58,7 @@ export async function communityApi(request:Request,parts:string[],userId:string,
       if(!notes||notes.length<5||data.consent!==true)return json({error:"Describe what you need and agree to send your text for an AI draft."},400);
       if(prohibitedItem(notes))return json({error:prohibitedMessage},400);
       const day=Math.floor(Date.now()/86400000),id=userId+":"+day;
-      const quota=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=count+1 WHERE count<10").bind(id,userId,day).run();
+      const quota=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=ai_usage.count+1 WHERE ai_usage.count<10").bind(id,userId,day).run();
       if(!quota.meta.changes)return json({error:"AI draft limit reached for today. You can still publish your own description."},429);
       const draft=await draftRequest(env,notes);
       return json({available:true,draft,message:draft?"AI draft ready. Check the wording and details before publishing.":"AI writing is unavailable right now. Your original text is unchanged; you can edit and publish it yourself."});
@@ -66,7 +69,7 @@ export async function communityApi(request:Request,parts:string[],userId:string,
     if(data.photo&& (typeof data.photo!=="string"||data.photo.length>1_300_000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(data.photo)))return json({error:"Choose a supported cover photo."},400);
     // Claim a daily slot before the external request; failures count toward the cap.
     const day=Math.floor(Date.now()/86400000),id=userId+":"+day;
-    const result=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=count+1 WHERE count<10").bind(id,userId,day).run();
+    const result=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=ai_usage.count+1 WHERE ai_usage.count<10").bind(id,userId,day).run();
     if(!result.meta.changes)return json({error:"AI suggestion limit reached for today. You can enter details yourself."},429);
     const attributes=await suggestAttributes(env,title,description,data.photo);
     return json({available:true,attributes,message:attributes?"Suggestions only. Check each detail before publishing.":"AI suggestions could not load. Enter the details yourself; text matching still works."});
@@ -91,13 +94,13 @@ export async function communityApi(request:Request,parts:string[],userId:string,
         if(!reason||!["unsafe_item","misleading","harassment","spam","other"].includes(reason)||details===null)return json({error:"Choose a report reason and keep details under 600 characters."},400);
         const recent=await db.prepare("SELECT count(*) AS count FROM reports WHERE reporter_id=? AND created_at>?").bind(userId,Date.now()-86400000).first<any>();
         if(recent.count>=10)return json({error:"Report limit reached for today."},429);
-        await db.prepare("INSERT OR IGNORE INTO reports(id,reporter_id,target_type,target_id,reason,details,created_at) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),userId,data.targetType,data.targetId,reason,details,Date.now()).run();
+        await db.prepare("INSERT INTO reports(id,reporter_id,target_type,target_id,reason,details,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING").bind(crypto.randomUUID(),userId,data.targetType,data.targetId,reason,details,Date.now()).run();
         return json({ok:true,message:"Report saved for the project team. This prototype has no staffed moderation service. Blocking is available separately."});
       }
       if(data.action!=="block"||target.user_id===userId)return json({error:"Choose another user to block."},400);
       const now=Date.now(),other=target.user_id;
       await db.batch([
-        db.prepare("INSERT OR IGNORE INTO user_blocks(id,blocker_id,blocked_id,label,created_at) VALUES(?,?,?,?,?)").bind(crypto.randomUUID(),userId,other,target.label,now),
+        db.prepare("INSERT INTO user_blocks(id,blocker_id,blocked_id,label,created_at) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING").bind(crypto.randomUUID(),userId,other,target.label,now),
         db.prepare("UPDATE needs SET status='open',reserved_listing_id=NULL,updated_at=? WHERE status='reserved' AND reserved_listing_id IN (SELECT id FROM listings WHERE status='reserved' AND ((owner_id=? AND recipient_id=?) OR (owner_id=? AND recipient_id=?)))").bind(now,userId,other,other,userId),
         db.prepare("UPDATE listings SET status='available',recipient_id=NULL,recipient_need_id=NULL,handoff_notes=NULL,updated_at=? WHERE status='reserved' AND ((owner_id=? AND recipient_id=?) OR (owner_id=? AND recipient_id=?))").bind(now,userId,other,other,userId),
         db.prepare("UPDATE requests SET withdrawn=1 WHERE (requester_id=? AND listing_id IN (SELECT id FROM listings WHERE owner_id=?)) OR (requester_id=? AND listing_id IN (SELECT id FROM listings WHERE owner_id=?))").bind(userId,other,other,userId)

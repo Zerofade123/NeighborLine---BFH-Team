@@ -1,7 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {DatabaseSync} from "node:sqlite";
-import {readFileSync,readdirSync} from "node:fs";
+import {createTestDb,type Db} from "../lib/platform/db.ts";
 import {relevance,validAttributes} from "../lib/community/matching.ts";
 import {milesBetween,placeKey} from "../lib/community/places.ts";
 import {prohibitedItem} from "../lib/community/prohibited.ts";
@@ -12,31 +11,17 @@ import {voiceApi} from "../lib/voice/api.ts";
 import {TwilioVerify,VerificationError,verificationFailure} from "../lib/voice/provider.ts";
 import {unseal} from "../lib/voice/privacy.ts";
 
-class Statement {
-  sqlite:DatabaseSync;sql:string;args:any[];
-  constructor(sqlite:DatabaseSync,sql:string,args:any[]=[]){this.sqlite=sqlite;this.sql=sql;this.args=args}
-  bind(...args:any[]){return new Statement(this.sqlite,this.sql,args)}
-  runNow(){return {success:true,meta:{changes:Number(this.sqlite.prepare(this.sql).run(...this.args).changes)}}}
-  async run(){return this.runNow()}
-  async first<T=any>(){return (this.sqlite.prepare(this.sql).get(...this.args)||null) as T|null}
-  async all<T=any>(){return {results:this.sqlite.prepare(this.sql).all(...this.args) as T[],success:true}}
-}
-class LocalDB {
-  sqlite=new DatabaseSync(":memory:");
-  constructor(){for(const f of readdirSync("drizzle").filter(f=>f.endsWith('.sql')).sort())this.sqlite.exec(readFileSync('drizzle/'+f,'utf8'))}
-  prepare(sql:string){return new Statement(this.sqlite,sql)}
-  async batch(statements:Statement[]){this.sqlite.exec('BEGIN');try{const r=statements.map(s=>s.runNow());this.sqlite.exec('COMMIT');return r}catch(e){this.sqlite.exec('ROLLBACK');throw e}}
-}
+// Each fixture is a fresh in-memory Postgres (PGlite) with supabase/migrations applied.
 const item:any={id:'item',owner_id:'giver',title:'Grey study chair',description:'Small chair with wooden legs',kind:'offer',category:'furniture',status:'available',area:'Maplewood',condition:'Good',call_opt_in:0};
 const need:any={id:'need',user_id:'recipient',title:'One study chair',description:'A small chair',category:'furniture',area:' maplewood ',status:'open',call_opt_in:0};
 const blank={objectType:'',size:'',color:'',material:'',condition:''};
 async function fixture(){
-  const local=new LocalDB(),db=local as unknown as D1Database,now=Date.now();
+  const local=await createTestDb(),db:Db=local,now=Date.now();
   await local.prepare("INSERT INTO listings(id,owner_id,name,title,description,category,kind,condition,area,pickup,photos,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,'[]','available',?,?)").bind(item.id,item.owner_id,'Gina',item.title,item.description,item.category,item.kind,item.condition,item.area,'Weekend at a public place',now,now).run();
   await local.prepare("INSERT INTO needs(id,user_id,title,category,area,description,status,created_at,updated_at) VALUES(?,?,?,?,?,?,'open',?,?)").bind(need.id,need.user_id,need.title,need.category,need.area,need.description,now,now).run();
   return {local,db};
 }
-async function api(db:D1Database,user:string,path:string,method='GET',data:any={}){
+async function api(db:Db,user:string,path:string,method='GET',data:any={}){
   return communityApi(new Request('https://ayllo.example/api/'+path,{method}),path.split('/'),user,db,{},data);
 }
 test('relevance works without phone consent, rejects different items, areas and size conflicts',()=>{

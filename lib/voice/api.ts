@@ -3,14 +3,15 @@ import { voiceConfig, type VoiceEnvironment } from "./config.ts";
 import { firstName, maskedPhone, normalizePhone, seal, unseal } from "./privacy.ts";
 import { TwilioVerify, verificationFailure } from "./provider.ts";
 import { VoiceService } from "./service.ts";
+import type { Db } from "../platform/db.ts";
 
 export type VoiceUser={userId:string;displayName:string;fullName:string|null};
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store"}});
-export async function canUsePhone(db:D1Database,userId:string,role:"giver"|"recipient"){
+export async function canUsePhone(db:Db,userId:string,role:"giver"|"recipient"){
  const p=await db.prepare("SELECT * FROM phone_profiles WHERE user_id=?").bind(userId).first<Record<string,any>>();
  return !!p?.verified_at && !!p.phone_cipher && !p.paused && !!p[role+"_consent"];
 }
-export async function voiceApi(request:Request,parts:string[],user:VoiceUser,db:D1Database,env:VoiceEnvironment,payload:Record<string,any>={},verify:Pick<TwilioVerify,"start"|"check">=new TwilioVerify(env)){
+export async function voiceApi(request:Request,parts:string[],user:VoiceUser,db:Db,env:VoiceEnvironment,payload:Record<string,any>={},verify:Pick<TwilioVerify,"start"|"check">=new TwilioVerify(env)){
  const config=voiceConfig(env),service=new VoiceService(db,env),action=parts[1]||"profile";
  if(action==="profile"&&request.method==="GET"){
   const p=await service.profile(user.userId);
@@ -32,7 +33,7 @@ export async function voiceApi(request:Request,parts:string[],user:VoiceUser,db:
   if(!number||!name||payload.verificationConsent!==true)return json({error:"Enter your first name and a phone number with country code, and agree to receive one verification text."},400);
   if((config.mode==="test"||config.trialMode)&&!config.testNumbers.includes(number))return json({error:"This test deployment only texts the two team-approved numbers. Your number must also be verified in the team's Twilio account before testing."},403);
   const now=Date.now(),day=Math.floor(now/86400000);
-  await db.prepare("INSERT OR IGNORE INTO phone_profiles(user_id,first_name,updated_at) VALUES(?,?,?)").bind(user.userId,name,now).run();
+  await db.prepare("INSERT INTO phone_profiles(user_id,first_name,updated_at) VALUES(?,?,?) ON CONFLICT DO NOTHING").bind(user.userId,name,now).run();
   const encrypted=await seal(number,env.PHONE_ENCRYPTION_KEY!);
   if(config.demoVerification){
    // The number is on the team's test allowlist (checked above): trust it without sending a text. Calls stay paused.

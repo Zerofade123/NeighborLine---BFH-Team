@@ -4,11 +4,16 @@ import { HOLD_MS, MAX_CALL_ATTEMPTS, allowedNumber, voiceConfig, type VoiceEnvir
 import { firstName, normalizePhone, seal, unseal } from "./privacy.ts";
 import { rankedMatches, type MatchItem, type MatchNeed } from "./matching.ts";
 import { ProviderError, VapiProvider, type VoiceProvider } from "./provider.ts";
+import type { Db } from "../platform/db.ts";
+
+// Postgres runs concurrent requests side by side. Claims take this transaction-scoped lock so two
+// dispatchers can never both see "nobody else is calling about this item" and place two calls.
+const CLAIM_LOCK=4211001;
 
 export type Job=Record<string,any>;
 export class VoiceService {
- db:D1Database;env:VoiceEnvironment;provider:VoiceProvider;
- constructor(db:D1Database,env:VoiceEnvironment,provider:VoiceProvider=new VapiProvider(env)){this.db=db;this.env=env;this.provider=provider}
+ db:Db;env:VoiceEnvironment;provider:VoiceProvider;
+ constructor(db:Db,env:VoiceEnvironment,provider:VoiceProvider=new VapiProvider(env)){this.db=db;this.env=env;this.provider=provider}
  async job(id:string){return this.db.prepare("SELECT * FROM call_jobs WHERE id=?").bind(id).first<Job>()}
  async profile(userId:string){return this.db.prepare("SELECT * FROM phone_profiles WHERE user_id=?").bind(userId).first<Job>()}
  async eligible(job:Job,reserved=false){
@@ -65,13 +70,13 @@ export class VoiceService {
   const matches=rankedMatches(offers.results,needs.results).slice(0,100);
   if(!matches.length)return;
   const now=Date.now();
-  await this.db.batch(matches.map(m=>this.db.prepare("INSERT OR IGNORE INTO call_jobs(id,listing_id,need_id,giver_id,recipient_id,score,match_reason,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'queued',?,?)").bind(crypto.randomUUID(),m.item.id,m.need.id,m.item.owner_id,m.need.user_id,m.score,m.reason,now,now)));
+  await this.db.batch(matches.map(m=>this.db.prepare("INSERT INTO call_jobs(id,listing_id,need_id,giver_id,recipient_id,score,match_reason,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'queued',?,?) ON CONFLICT DO NOTHING").bind(crypto.randomUUID(),m.item.id,m.need.id,m.item.owner_id,m.need.user_id,m.score,m.reason,now,now)));
  }
  async claim(id:string){
   const now=Date.now();
-  const result=await this.db.prepare("UPDATE call_jobs SET status='starting',attempts=attempts+1,hold_until=?,updated_at=? WHERE id=? AND status='queued' AND attempts<? AND EXISTS(SELECT 1 FROM listings l WHERE l.id=call_jobs.listing_id AND l.owner_id=call_jobs.giver_id AND l.status='available' AND l.call_opt_in=1) AND EXISTS(SELECT 1 FROM needs n WHERE n.id=call_jobs.need_id AND n.user_id=call_jobs.recipient_id AND n.status='open' AND n.call_opt_in=1) AND NOT EXISTS(SELECT 1 FROM requests r WHERE r.listing_id=call_jobs.listing_id AND r.need_id=call_jobs.need_id AND r.requester_id=call_jobs.recipient_id AND r.withdrawn=1) AND EXISTS(SELECT 1 FROM phone_profiles p WHERE p.user_id=call_jobs.recipient_id AND (p.last_called_at IS NULL OR p.last_called_at<?)) AND (SELECT count(*) FROM call_jobs recent WHERE recent.recipient_id=call_jobs.recipient_id AND recent.attempts>0 AND recent.updated_at>?)<5 AND NOT EXISTS(SELECT 1 FROM call_jobs other WHERE other.id<>call_jobs.id AND other.status IN ('starting','calling','ringing') AND other.hold_until>? AND (other.listing_id=call_jobs.listing_id OR other.need_id=call_jobs.need_id OR other.recipient_id=call_jobs.recipient_id OR other.giver_id=call_jobs.giver_id))")
-   .bind(now+HOLD_MS,now,id,MAX_CALL_ATTEMPTS,now-15*60000,now-86400000,now).run();
-  return !!result.meta.changes;
+  const results=await this.db.batch([this.db.prepare("SELECT pg_advisory_xact_lock(?)").bind(CLAIM_LOCK),this.db.prepare("UPDATE call_jobs SET status='starting',attempts=attempts+1,hold_until=?,updated_at=? WHERE id=? AND status='queued' AND attempts<? AND EXISTS(SELECT 1 FROM listings l WHERE l.id=call_jobs.listing_id AND l.owner_id=call_jobs.giver_id AND l.status='available' AND l.call_opt_in=1) AND EXISTS(SELECT 1 FROM needs n WHERE n.id=call_jobs.need_id AND n.user_id=call_jobs.recipient_id AND n.status='open' AND n.call_opt_in=1) AND NOT EXISTS(SELECT 1 FROM requests r WHERE r.listing_id=call_jobs.listing_id AND r.need_id=call_jobs.need_id AND r.requester_id=call_jobs.recipient_id AND r.withdrawn=1) AND EXISTS(SELECT 1 FROM phone_profiles p WHERE p.user_id=call_jobs.recipient_id AND (p.last_called_at IS NULL OR p.last_called_at<?)) AND (SELECT count(*) FROM call_jobs recent WHERE recent.recipient_id=call_jobs.recipient_id AND recent.attempts>0 AND recent.updated_at>?)<5 AND NOT EXISTS(SELECT 1 FROM call_jobs other WHERE other.id<>call_jobs.id AND other.status IN ('starting','calling','ringing') AND other.hold_until>? AND (other.listing_id=call_jobs.listing_id OR other.need_id=call_jobs.need_id OR other.recipient_id=call_jobs.recipient_id OR other.giver_id=call_jobs.giver_id))")
+   .bind(now+HOLD_MS,now,id,MAX_CALL_ATTEMPTS,now-15*60000,now-86400000,now)]);
+  return !!results[1].meta.changes;
  }
  async dispatch(limit=3){
   await this.reconcile();
@@ -123,6 +128,8 @@ export class VoiceService {
   if(!["starting","calling","ringing"].includes(job.status)||!job.hold_until||job.hold_until<=Date.now()||!(await this.eligible(job)))return false;
   const now=Date.now();
   const results=await this.db.batch([
+   // Lock the need first: two givers accepting for the same need wait for each other, and the second sees it reserved.
+   this.db.prepare("SELECT id FROM needs WHERE id=? FOR UPDATE").bind(job.need_id),
    this.db.prepare("UPDATE listings SET status='reserved',recipient_id=?,recipient_need_id=?,updated_at=? WHERE id=? AND owner_id=? AND status='available' AND call_opt_in=1 AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=listings.owner_id AND b.blocked_id=?) OR (b.blocker_id=? AND b.blocked_id=listings.owner_id)) AND EXISTS(SELECT 1 FROM needs WHERE id=? AND user_id=? AND status='open' AND call_opt_in=1) AND EXISTS(SELECT 1 FROM call_jobs WHERE id=? AND status IN ('starting','calling','ringing') AND hold_until>?) AND EXISTS(SELECT 1 FROM phone_profiles WHERE user_id=? AND recipient_consent=1 AND paused=0 AND verified_at IS NOT NULL) AND EXISTS(SELECT 1 FROM phone_profiles WHERE user_id=? AND giver_consent=1 AND paused=0 AND verified_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM requests WHERE listing_id=? AND need_id=? AND requester_id=? AND withdrawn=1)")
     .bind(job.recipient_id,job.need_id,now,job.listing_id,job.giver_id,job.recipient_id,job.recipient_id,job.need_id,job.recipient_id,job.id,now,job.recipient_id,job.giver_id,job.listing_id,job.need_id,job.recipient_id),
    this.db.prepare("UPDATE needs SET status='reserved',reserved_listing_id=?,updated_at=? WHERE id=? AND user_id=? AND status='open' AND EXISTS(SELECT 1 FROM listings WHERE id=? AND status='reserved' AND recipient_id=? AND recipient_need_id=?)")
@@ -132,7 +139,7 @@ export class VoiceService {
    this.db.prepare("UPDATE call_jobs SET status='accepted',decision='yes',hold_until=NULL,updated_at=? WHERE id=? AND status IN ('starting','calling','ringing') AND EXISTS(SELECT 1 FROM listings WHERE id=? AND status='reserved' AND recipient_id=? AND recipient_need_id=?) AND EXISTS(SELECT 1 FROM needs WHERE id=? AND status='reserved' AND reserved_listing_id=?)")
     .bind(now,job.id,job.listing_id,job.recipient_id,job.need_id,job.need_id,job.listing_id)
   ]);
-  return !!results[0].meta.changes && !!results[3].meta.changes;
+  return !!results[1].meta.changes && !!results[4].meta.changes;
  }
  async decision(id:string,decision:string,confirmed:boolean,reply:string){
   let job=await this.job(id);if(!job)return {status:"blocked",message:"This match is no longer available."};

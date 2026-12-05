@@ -1,8 +1,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
-import { readFileSync, readdirSync } from "node:fs";
+import { createTestDb, type Db } from "../lib/platform/db.ts";
 import { normalizePhone, seal, unseal, validWebhookAuthorization } from "../lib/voice/privacy.ts";
 import { voiceConfig, type VoiceEnvironment } from "../lib/voice/config.ts";
 import { rankedMatches } from "../lib/voice/matching.ts";
@@ -11,21 +10,7 @@ import { VoiceService } from "../lib/voice/service.ts";
 import { voiceWebhook } from "../lib/voice/webhook.ts";
 import { voiceApi } from "../lib/voice/api.ts";
 
-class Statement {
- database:DatabaseSync;sql:string;values:any[];
- constructor(database:DatabaseSync,sql:string,values:any[]=[]){this.database=database;this.sql=sql;this.values=values}
- bind(...values:any[]){return new Statement(this.database,this.sql,values)}
- runNow(){const result=this.database.prepare(this.sql).run(...this.values);return {success:true,meta:{changes:Number(result.changes)}}}
- async run(){return this.runNow()}
- async first<T=any>(){return (this.database.prepare(this.sql).get(...this.values)||null) as T|null}
- async all<T=any>(){return {results:this.database.prepare(this.sql).all(...this.values) as T[],success:true,meta:{}}}
-}
-class LocalD1 {
- sqlite:DatabaseSync;
- constructor(){this.sqlite=new DatabaseSync(":memory:");for(const name of readdirSync("drizzle").filter(x=>x.endsWith(".sql")).sort())this.sqlite.exec(readFileSync("drizzle/"+name,"utf8"))}
- prepare(sql:string){return new Statement(this.sqlite,sql)}
- async batch(statements:Statement[]){this.sqlite.exec("BEGIN");try{const values=statements.map(x=>x.runNow());this.sqlite.exec("COMMIT");return values}catch(error){this.sqlite.exec("ROLLBACK");throw error}}
-}
+// Each fixture is a fresh in-memory Postgres (PGlite) with supabase/migrations applied.
 class FakeProvider implements VoiceProvider {
  calls:CallInput[]=[];transfers:{id:string;number:string}[]=[];stops:string[]=[];failCreate=false;failTransfer=false;
  async createCall(input:CallInput){this.calls.push(input);if(this.failCreate)throw new ProviderError(true);return {id:"test-call-"+this.calls.length}}
@@ -36,7 +21,7 @@ const key=Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base
 const env:VoiceEnvironment={VOICE_CALLS_ENABLED:"true",VOICE_VERIFICATION_ENABLED:"true",VOICE_MODE:"test",VOICE_PUBLIC_URL:"https://ayllo.example",VOICE_TEST_NUMBERS:"+12125550101,+12125550102,+12125550103,+12125550104",PHONE_ENCRYPTION_KEY:key,VAPI_PUBLIC_KEY:"unit-test-public-key",VAPI_API_KEY:"unit-test-api-key",VAPI_ASSISTANT_ID:"unit-test-assistant",VAPI_PHONE_NUMBER_ID:"unit-test-number",VAPI_WEBHOOK_SECRET:"a-long-unit-test-webhook-secret-not-a-real-key",TWILIO_ACCOUNT_SID:"unit-test-account",TWILIO_AUTH_TOKEN:"unit-test-token",TWILIO_VERIFY_SERVICE_SID:"unit-test-service"};
 
 async function fixture(extraRecipient=false){
- const local=new LocalD1(),db=local as unknown as D1Database,provider=new FakeProvider(),service=new VoiceService(db,env,provider);
+ const local=await createTestDb(),db:Db=local,provider=new FakeProvider(),service=new VoiceService(db,env,provider);
  const now=Date.now();
  for(const [user,name,number]of [["giver","Gina","+12125550101"],["recipient","Maya","+12125550102"],...(extraRecipient?[["recipient-two","Alex","+12125550103"]]:[])]){
   await local.prepare("INSERT INTO phone_profiles(user_id,first_name,phone_cipher,verified_at,recipient_consent,giver_consent,paused,updated_at) VALUES(?,?,?,?,1,1,0,?)").bind(user,name,await seal(number,key),now,now).run();
@@ -165,7 +150,7 @@ test("demo mode trusts only the team test numbers, only in test mode and only wi
  assert.equal(voiceConfig({...demo,VOICE_MODE:"live"}).verificationReady,false,"Live mode always needs SMS");
  assert.equal(voiceConfig({...demo,VOICE_TRUST_TEST_NUMBERS:""}).verificationReady,false);
  assert.equal(voiceConfig(env).demoVerification,false,"Real Twilio Verify wins when configured");
- const local=new LocalD1(),db=local as unknown as D1Database;let texts=0;
+ const local=await createTestDb(),db:Db=local;let texts=0;
  const verify={start:async()=>{texts++},check:async()=>true} as any;
  const user={userId:"judge",displayName:"Judge",fullName:"Judge"};
  const call=(phone:string)=>voiceApi(new Request("https://ayllo.example/api/voice/verification",{method:"POST"}),["voice","verification"],user,db,demo,{firstName:"Judge",phone,verificationConsent:true},verify);

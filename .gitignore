@@ -10,9 +10,7 @@
 !/.yarn/versions/
 
 # Generated builds and framework state
-/dist/
 /.next/
-/.vinext/
 /out/
 next-env.d.ts
 *.tsbuildinfo
@@ -31,9 +29,9 @@ yarn-error.log*
 .dev.vars*
 *.pem
 
-# Checkout-local tool state
-/.wrangler/
-/.sites-runtime/
+# Local database (PGlite) and Vercel CLI state
+/.data/
+/.vercel/
 
 # Workspace scaffolding and publication archives
 /.agents/

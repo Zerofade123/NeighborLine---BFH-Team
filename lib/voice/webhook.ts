@@ -3,8 +3,9 @@ import { validWebhookAuthorization } from "./privacy.ts";
 import { voiceConfig, type VoiceEnvironment } from "./config.ts";
 import { VoiceService } from "./service.ts";
 import type { VoiceProvider } from "./provider.ts";
+import type { Db } from "../platform/db.ts";
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
-export async function voiceWebhook(request:Request,db:D1Database|undefined,env:VoiceEnvironment,provider?:VoiceProvider){
+export async function voiceWebhook(request:Request,db:Db|undefined,env:VoiceEnvironment,provider?:VoiceProvider){
  if(!(await validWebhookAuthorization(request.headers.get("authorization"),env.VAPI_WEBHOOK_SECRET)))return json({error:"Unauthorized."},401);
  if(!db)return json({error:"Phone service unavailable."},503);
  if(Number(request.headers.get("content-length")||0)>262144)return json({error:"Request too large."},413);
