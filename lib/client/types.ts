@@ -11,6 +11,7 @@ export type CategoryId =
   | "electronics"
   | "clothing"
   | "books"
+  | "food"
   | "kitchen"
   | "kids"
   | "garden"

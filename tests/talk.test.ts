@@ -81,6 +81,10 @@ test("categories are guessed from the words and the publish payload has no editi
   assert.equal(guessCategory("a used phone"), "electronics");
   assert.equal(guessCategory("a winter coat"), "clothing");
   assert.equal(guessCategory("something nice"), "other");
+  assert.equal(guessCategory("the calculus textbook, 8th edition"), "books");
+  assert.equal(guessCategory("a sealed pantry box with rice and beans"), "food");
+  assert.equal(guessCategory("a rice cooker"), "kitchen");
+  assert.equal(guessCategory("a graphing calculator"), "electronics");
   const payload = toListingPayload(buildDraft(answers).draft!);
   assert.deepEqual(Object.keys(payload).sort(), ["area", "attributes", "callOptIn", "category", "condition", "description", "kind", "name", "photos", "pickup", "title"]);
   assert.equal(payload.kind, "request");
@@ -106,8 +110,11 @@ test("the status line maps API fields to the six steps", () => {
   assert.equal(statusForNeed(need("need-chair"), { matches: f.matches, requests: f.mine.requests }).step, "requested");
   assert.equal(statusForNeed(need("need-desk"), { requests: f.mine.requests }).step, "pickup");
   assert.equal(statusForNeed(need("need-lamp")).step, "given");
-  assert.equal(statusForMatch(f.matches[0]).step, "matched");
-  assert.equal(statusForMatch(f.matches[1], f.mine.requests[0]).step, "requested");
+  const match = (id: string) => f.matches.find((m) => m.id === id)!;
+  assert.equal(statusForMatch(match("match-1")).step, "matched");
+  assert.equal(statusForMatch(match("match-2"), f.mine.requests[0]).step, "requested");
+  assert.equal(statusForNeed(need("need-calculator"), { matches: f.matches }).step, "asked");
+  assert.equal(statusForNeed(need("need-textbook"), { matches: f.matches }).step, "matched");
   assert.equal(statusForRequest({ state: "accepted", handoff: "", name: "Maya" }).step, "chosen");
   assert.equal(statusForRequest({ state: "accepted", handoff: "Saturday at 2", name: "Maya" }).step, "pickup");
   assert.equal(statusForRequest({ state: "completed", handoff: "", name: "Maya" }).step, "given");
@@ -123,8 +130,9 @@ test("the status line maps API fields to the six steps", () => {
   assert.equal(statusForCall({ status: "ringing" }).step, "matched");
   assert.equal(statusForCall({ status: "pickup_pending" }).step, "chosen");
   assert.ok(statusForCall({ status: "no_answer" }).stopped);
-  assert.equal(summarizeMatch(f.matches[0]).line, "study chair · Morningside Heights · about 1 mi");
-  assert.equal(summarizeMatch(f.matches[2]).distance, "same neighborhood");
+  assert.equal(summarizeMatch(match("match-1")).line, "study chair · Morningside Heights · about 1 mi");
+  assert.equal(summarizeMatch(match("match-textbook")).line, "calculus textbook · City College · about 1 mi");
+  assert.equal(summarizeMatch(match("match-3")).distance, "same neighborhood");
 });
 
 // ---- New: the conversation engine with fakes ----

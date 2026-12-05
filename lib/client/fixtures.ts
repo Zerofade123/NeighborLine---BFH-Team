@@ -23,6 +23,8 @@ export const fixturePlaces = [
   "Harlem", "East Harlem", "Morningside Heights", "Washington Heights", "Upper West Side", "Astoria",
   "Long Island City", "Jackson Heights", "Bushwick", "Williamsburg", "Park Slope", "Crown Heights",
   "Flatbush", "Sunset Park", "Mott Haven", "Fordham", "St George",
+  // CUNY campuses, offered as areas next to the neighborhoods.
+  "BMCC", "Hunter College", "Brooklyn College", "Queens College", "City College",
 ];
 
 export const fixtureSession: Session = {
@@ -79,6 +81,35 @@ export function buildFixtures(now: number = Date.now()): Fixtures {
     photos: ["/images/sofa.jpg", "/demo/sofa-arm.jpg"],
     attributes: { objectType: "sofa", color: "green", size: "large" },
   }, now, 4);
+  const textbook = listing("lst-textbook", {
+    title: "Calculus: Early Transcendentals, 8th edition",
+    description: "The textbook for Calculus I (MAT 301). A little highlighting in chapters 2 and 3, no missing pages. The online access code has been used.",
+    category: "books",
+    area: "City College",
+    name: "Amira",
+    pickup: "Weekdays between classes, by the main gate on Convent Avenue.",
+    photos: ["/demo/textbook.svg"],
+    attributes: { objectType: "book" },
+  }, now, 1);
+  const pantry = listing("lst-pantry", {
+    title: "Sealed pantry box: rice, beans, pasta",
+    description: "Shelf-stable food, all sealed and unopened: two bags of rice, four cans of black beans, three boxes of pasta, oatmeal. Every best-by date is in 2027.",
+    category: "food",
+    condition: "Not applicable",
+    area: "Hunter College",
+    name: "Grace",
+    pickup: "Tuesday or Thursday afternoon, in the lobby of the West Building.",
+    photos: ["/demo/pantry-box.svg"],
+  }, now, 3);
+  const calculator = listing("lst-calculator", {
+    title: "TI-84 Plus graphing calculator",
+    description: "Works perfectly, with fresh batteries and the slide cover. Good for precalculus and statistics.",
+    category: "electronics",
+    area: "BMCC",
+    name: "Daniel",
+    pickup: "Any weekday before 5 pm, at the library entrance at 199 Chambers Street.",
+    photos: ["/demo/calculator.svg"],
+  }, now, 5);
   const books = listing("lst-books", {
     title: "Poetry paperback and a blank notebook",
     description: "Read once. The notebook is unused, dotted pages.",
@@ -120,16 +151,16 @@ export function buildFixtures(now: number = Date.now()): Fixtures {
     description: "I’m looking for a winter coat, size M. Warm matters more than style.",
     category: "clothing",
     condition: "Not applicable",
-    area: "Flatbush",
+    area: "Brooklyn College",
     name: "Jo",
   }, now, 6);
   const askPhone = listing("lst-ask-phone", {
     kind: "request",
-    title: "Looking for a used phone",
-    description: "I’m looking for a used phone. Any smartphone that holds a charge would help.",
+    title: "Looking for a laptop for classes",
+    description: "I’m looking for a laptop for classes. Anything that runs a browser and a word processor would get me through the semester.",
     category: "electronics",
     condition: "Not applicable",
-    area: "Mott Haven",
+    area: "Queens College",
     name: "Sam",
   }, now, 11);
   const testRow = listing("lst-qa", {
@@ -192,6 +223,8 @@ export function buildFixtures(now: number = Date.now()): Fixtures {
   }, now, 26);
 
   const needs: Need[] = [
+    { id: "need-textbook", title: "Looking for a calculus textbook", category: "books", area: "Harlem", description: "I’m looking for a calculus textbook. Calculus: Early Transcendentals, 8th edition, for MAT 301.", attributes: { objectType: "book" }, callOptIn: false, status: "open", reservedListingId: null },
+    { id: "need-calculator", title: "Looking for a graphing calculator", category: "electronics", area: "Harlem", description: "I’m looking for a graphing calculator. A TI-84 or similar, for precalculus.", attributes: {}, callOptIn: false, status: "open", reservedListingId: null },
     { id: "need-chair", title: "Looking for a study chair", category: "furniture", area: "Harlem", description: "I’m looking for a study chair. My room is small, so something compact would be perfect.", attributes: { objectType: "chair", size: "small" }, callOptIn: false, status: "open", reservedListingId: null },
     { id: "need-coat", title: "Looking for a winter coat", category: "clothing", area: "Harlem", description: "I’m looking for a winter coat. Size M, any color.", attributes: { objectType: "coat" }, callOptIn: false, status: "open", reservedListingId: null },
     { id: "need-desk", title: "Looking for a small desk", category: "furniture", area: "Harlem", description: "I’m looking for a small desk. A narrow one would fit my room.", attributes: { objectType: "desk", size: "small" }, callOptIn: true, status: "reserved", reservedListingId: "lst-desk" },
@@ -227,6 +260,7 @@ export function buildFixtures(now: number = Date.now()): Fixtures {
   };
 
   const matches: Match[] = [
+    { id: "match-textbook", needId: "need-textbook", needTitle: "Looking for a calculus textbook", score: 91, label: "Strong match", reason: "Matching book · about 1 mi away, within 3 mi · giver describes condition as good", read: false, createdAt: now - 1 * HOUR, item: textbook },
     { id: "match-1", needId: "need-chair", needTitle: "Looking for a study chair", score: 86, label: "Strong match", reason: "Matching chair · about 1 mi away, within 3 mi · giver describes condition as good", read: false, createdAt: now - 1 * HOUR, item: chair },
     { id: "match-2", needId: "need-chair", needTitle: "Looking for a study chair", score: 79, label: "Strong match", reason: "Matching chair · about 1 mi away, within 3 mi · giver describes condition as good", read: true, createdAt: now - 30 * HOUR, item: stool },
     { id: "match-3", needId: "need-coat", needTitle: "Looking for a winter coat", score: 58, label: "Possible match", reason: "Shared item details · same neighborhood · giver describes condition as good", read: false, createdAt: now - 3 * HOUR, item: listing("lst-coat", { title: "Wool winter coat, size M", description: "Charcoal wool coat, fully lined. Worn two winters.", category: "clothing", area: "Harlem", name: "Grace", photos: ["/images/clothing.jpg"] }, now, 3) },
@@ -236,7 +270,7 @@ export function buildFixtures(now: number = Date.now()): Fixtures {
   const config: VoiceConfig = { enabled: false, verificationReady: false, demoVerification: false, mode: "off", trialMode: false, message: "Phone calls are switched off. You can still try a simulated call." };
 
   return {
-    listings: [chair, sofa, askCoat, books, askPhone, shirts, mySofa, myAsk, trowel, stool, testRow],
+    listings: [textbook, chair, pantry, calculator, askCoat, sofa, books, askPhone, shirts, mySofa, myAsk, trowel, stool, testRow],
     matches,
     mine,
     blocks: [{ id: "block-1", label: "Jordan", created_at: now - 90 * HOUR }],

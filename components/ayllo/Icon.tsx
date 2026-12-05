@@ -26,6 +26,7 @@ const paths = {
   clothing: <path d="m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4c0 4-8 4-8 0Z" />,
   books: <path d="M3 4h7l2 2 2-2h7v16h-7l-2 2-2-2H3ZM12 6v16M6 8h3m6 0h3M6 12h3m6 0h3" />,
   food: <path d="M3 9h18l-2 12H5ZM7 9l3-6m7 6-3-6M8 12v5m4-5v5m4-5v5" />,
+  kitchen: <path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4ZM2 11h20M9 7V4m3 3V3m3 4V4" />,
   garden: <path d="M12 22V10M12 16C2 16 3 5 3 5s10 0 9 11ZM12 11C11 2 21 2 21 2s1 10-9 9Z" />,
   kids: (
     <>

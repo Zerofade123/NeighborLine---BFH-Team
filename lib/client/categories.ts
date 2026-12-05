@@ -9,15 +9,20 @@ export interface Category {
   id: CategoryId;
   label: string;
   /** Name of an icon in components/ayllo/Icon.tsx. */
-  icon: "furniture" | "phone" | "clothing" | "books" | "food" | "kids" | "garden" | "box";
+  icon: "furniture" | "phone" | "clothing" | "books" | "food" | "kitchen" | "kids" | "garden" | "box";
 }
 
+/*
+  Ayllo speaks first to CUNY students and their neighbors: textbooks, food, laptops and calculators,
+  winter coats, dorm and apartment basics. The order below is the order of every category picker.
+*/
 export const categories: Category[] = [
-  { id: "furniture", label: "Furniture & home", icon: "furniture" },
+  { id: "books", label: "Textbooks & books", icon: "books" },
+  { id: "food", label: "Food & groceries", icon: "food" },
   { id: "electronics", label: "Phones & electronics", icon: "phone" },
   { id: "clothing", label: "Clothing & shoes", icon: "clothing" },
-  { id: "books", label: "Books & school", icon: "books" },
-  { id: "kitchen", label: "Kitchen", icon: "food" },
+  { id: "furniture", label: "Furniture & home", icon: "furniture" },
+  { id: "kitchen", label: "Kitchen", icon: "kitchen" },
   { id: "kids", label: "Kids & baby", icon: "kids" },
   { id: "garden", label: "Garden & outdoors", icon: "garden" },
   { id: "other", label: "Anything else", icon: "box" },
@@ -35,11 +40,12 @@ export function categoryIcon(id: string): Category["icon"] {
 
 // A request can be for anything. The category is only a label, guessed from the words when nobody picks one.
 const categoryWords: [CategoryId, RegExp][] = [
-  ["electronics", /\b(phones?|smartphones?|iphones?|cellphones?|laptops?|computers?|macbooks?|chromebooks?|tablets?|ipads?|tvs?|televisions?|monitors?|headphones|chargers?|cameras?|consoles?|speakers?|printers?|keyboards?)\b/],
+  ["electronics", /\b(phones?|smartphones?|iphones?|cellphones?|laptops?|computers?|macbooks?|chromebooks?|tablets?|ipads?|tvs?|televisions?|monitors?|headphones|chargers?|cameras?|consoles?|speakers?|printers?|keyboards?|calculators?|ti-?8[34])\b/],
   ["clothing", /\b(coats?|jackets?|shirts?|pants|jeans|dress(es)?|shoes|sneakers|boots|clothes|hoodies?|sweaters?|scarf|scarves|gloves)\b/],
-  ["books", /\b(books?|textbooks?|novels?|calculators?|notebooks?)\b/],
+  ["books", /\b(books?|textbooks?|novels?|notebooks?|editions?|workbooks?|lab manuals?)\b/],
   ["kids", /\b(strollers?|cribs?|toys?|baby|car seats?|diapers|high chairs?)\b/],
   ["kitchen", /\b(pans?|pots?|plates|dishes|microwaves?|blenders?|toasters?|kettles?|cookware|utensils|rice cookers?|air fryers?)\b/],
+  ["food", /\b(food|groceries|grocery|pantry|canned|cans|rice|beans|pasta|cereal|oatmeal|snacks?|meals?|noodles|ramen|soup|produce|vegetables|fruit)\b/],
   ["garden", /\b(plants?|garden|lawn|hoses?|shovels?|planters?)\b/],
   ["furniture", /\b(chairs?|sofas?|couch(es)?|desks?|tables?|beds?|mattress(es)?|shel(f|ves)|dressers?|lamps?|rugs?|mirrors?|cabinets?|bookcases?|futons?|fans?|vacuums?)\b/],
 ];
@@ -98,7 +104,10 @@ export const reportReasons: { id: ReportReason; label: string }[] = [
 
 /** Shown wherever a banned item is refused. Mirrors the server list in lib/community/prohibited.ts. */
 export const allowedInsteadCopy =
-  "Ayllo can't help with weapons, drugs, medication, alcohol or tobacco. Anything else a neighbor could give away is welcome: furniture, phones, clothes, books, kitchen things, baby gear, tools.";
+  "Ayllo can't help with weapons, drugs, medication, alcohol or tobacco. Anything else a neighbor could give away is welcome: textbooks, laptops, calculators, winter coats, sealed and unexpired food, furniture, kitchen things, baby gear.";
+
+/** Shown on the Give form when the category is food. Mirrors the rule the server applies to food posts. */
+export const foodRuleCopy = "Food must be sealed, unopened and not past its date. No home-cooked or opened food.";
 
 /** Field limits enforced by the server. */
 export const limits = {
