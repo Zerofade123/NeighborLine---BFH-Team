@@ -3,6 +3,7 @@ import { databaseMode, getDb, type Statement } from "../../../lib/platform/db";
 import { getUser } from "../../../lib/platform/auth";
 import * as storage from "../../../lib/platform/storage";
 import { afterResponse } from "../../../lib/platform/background";
+import { sameOrigin } from "../../../lib/platform/origin";
 import { canUsePhone, voiceApi } from "../../../lib/voice/api";
 import { VoiceService } from "../../../lib/voice/service";
 
@@ -50,8 +51,7 @@ async function handle(request:Request, payload?:Record<string,any>) {
   return json({listings:rows.results.map(r=>publicItem(r as Listing,user?.userId))});
  }
  if(request.method!=="GET") {
-  const origin=request.headers.get("origin");
-  if(origin!==url.origin)return json({error:"Please submit this action from Ayllo."},403);
+  if(!sameOrigin(request))return json({error:"Please submit this action from Ayllo."},403);
   if(!request.headers.get("content-type")?.startsWith("application/json"))return json({error:"Use JSON for this request."},415);
  }
  if(!user)return json({error:"Sign in to post, request an item, or manage your listings.",signIn:true},401);

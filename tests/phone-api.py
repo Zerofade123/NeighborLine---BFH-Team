@@ -1,11 +1,11 @@
 
 """Local-only checks: no provider credentials, texts, or calls."""
 import json,sys,urllib.request,urllib.error
-base=sys.argv[1] if len(sys.argv)>1 else "http://127.0.0.1:8787"
+base=sys.argv[1] if len(sys.argv)>1 else "http://127.0.0.1:3000"
 assert base.startswith(("http://127.0.0.1:","http://localhost:"))
 def call(path,user=None,payload=None,method=None):
  headers={"Origin":base}
- if user:headers.update({"oai-authenticated-user-id":user,"oai-authenticated-user-email":user+"@sites.test"})
+ if user:headers.update({"x-dev-user-id":user,"x-dev-user-email":user+"@dev.ayllo.test"})
  if payload is not None:headers["Content-Type"]="application/json"
  request=urllib.request.Request(base+"/api/"+path,data=json.dumps(payload).encode() if payload is not None else None,headers=headers,method=method)
  try:

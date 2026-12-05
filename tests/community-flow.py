@@ -1,13 +1,13 @@
-"""Local Worker only: real HTTP, multiple identities, no external provider calls."""
+"""Local server only (AYLLO_DEV_AUTH=true, fresh PGlite directory): real HTTP, multiple identities, no external provider calls."""
 import base64, json, sys, urllib.request, urllib.error, uuid
 from pathlib import Path
-base = sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:8787'
+base = sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:3000'
 assert base.startswith(('http://127.0.0.1:', 'http://localhost:')), 'Local tests only'
 suffix=uuid.uuid4().hex[:8]
 giver,recipient,stranger=['community-'+role+'-'+suffix for role in ['giver','recipient','stranger']]
 def call(path,user=None,data=None,method=None):
     headers={'Origin':base}
-    if user: headers.update({'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@sites.test'})
+    if user: headers.update({'x-dev-user-id':user,'x-dev-user-email':user+'@dev.ayllo.test'})
     payload=json.dumps(data).encode() if data is not None else None
     if payload: headers['Content-Type']='application/json'
     request=urllib.request.Request(base+'/api/'+path,data=payload,headers=headers,method=method)

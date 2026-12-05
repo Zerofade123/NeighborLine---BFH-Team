@@ -1,11 +1,12 @@
-"""Run only against a local Neighborline preview. Production identity is platform-owned."""
+"""Run only against a local Ayllo server started with AYLLO_DEV_AUTH=true on a fresh PGlite directory.
+npm run test:integration does that for you. Dev headers are refused on Vercel and in production."""
 import base64, concurrent.futures, json, sys, urllib.request, urllib.error
 from pathlib import Path
-base=sys.argv[1] if len(sys.argv)>1 else "http://127.0.0.1:5173"
+base=sys.argv[1] if len(sys.argv)>1 else "http://127.0.0.1:3000"
 assert base.startswith(("http://127.0.0.1:","http://localhost:")), "Local test only"
 def call(path,user=None,data=None,method=None):
     headers={"Origin":base}
-    if user:headers.update({"oai-authenticated-user-id":user,"oai-authenticated-user-email":user+"@sites.test"})
+    if user:headers.update({"x-dev-user-id":user,"x-dev-user-email":user+"@dev.ayllo.test"})
     payload=json.dumps(data).encode() if data is not None else None
     if payload:headers["Content-Type"]="application/json"
     req=urllib.request.Request(base+"/api/"+path,data=payload,headers=headers,method=method)
@@ -83,21 +84,10 @@ row=next(r for r in call("mine",donors[0])[1]["incoming"] if r["listingId"]==ite
 assert row["canApprove"] and row["state"]=="pending"
 assert call("requests/"+row["id"],"same-recipient",{"action":"withdraw"},"PATCH")[0]==200
 assert call("listings/"+items[0],donors[0],{"status":"reserved","requestId":row["id"]},"PATCH")[0]==409,"Withdrawn request was approved"
-# Force expiry only in the isolated local SQLite test database.
+# Force expiry only in the isolated local test database, through the dev-only test hook.
 assert call("listings/"+items[0]+"/requests","same-recipient",{"name":"Recipient","message":"Request to test expiration.","needId":need_id})[0]==200
-import sqlite3
-dbfiles=list(Path(".wrangler/state/v3/d1").rglob("*.sqlite"))
-assert dbfiles,"Local D1 database not found"
-updated=False
-for dbfile in dbfiles:
-    conn=sqlite3.connect(dbfile,timeout=10)
-    try:
-        if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='requests'").fetchone():
-            cursor=conn.execute("UPDATE requests SET expires_at=0 WHERE id=?",(row["id"],))
-            conn.commit();updated=cursor.rowcount>0
-    finally:conn.close()
-    if updated:break
-assert updated
+assert call("dev/expire-request",data={"requestId":"missing"})[0]==404
+status,result=call("dev/expire-request",data={"requestId":row["id"]});assert status==200,(status,result)
 assert call("listings/"+items[0],donors[0],{"status":"reserved","requestId":row["id"]},"PATCH")[0]==409,"Expired request was approved"
 view=next(r for r in call("mine",donors[0])[1]["incoming"] if r["id"]==row["id"])
 assert view["state"]=="expired" and not view["canApprove"]

@@ -5,6 +5,7 @@
 // Development and tests: with AYLLO_DEV_AUTH=true, and never on Vercel or in production, the
 // headers x-dev-user-id, x-dev-user-email and x-dev-user-name (percent-encoded) define the user.
 import { appOrigin, env, isProduction, type Env } from "./env.ts";
+import { requestOrigin, sameOrigin } from "./origin.ts";
 
 export type User = { userId: string; email: string; fullName: string | null; displayName: string };
 
@@ -165,9 +166,9 @@ async function writeDevCookie(value: string | null): Promise<void> {
  * development sign-in is allowed). Same rules as every mutating request: same-origin and JSON.
  */
 export async function authApi(request: Request, action: string, payload: Record<string, any> | null | undefined, deps: AuthDeps = {}): Promise<Response> {
-  const e = deps.env || env, url = new URL(request.url), data = payload && typeof payload === "object" ? payload : {};
+  const e = deps.env || env, data = payload && typeof payload === "object" ? payload : {};
   if (request.method !== "POST") return json({ error: "Not found." }, 404);
-  if (request.headers.get("origin") !== url.origin) return json({ error: "Please submit this action from Ayllo." }, 403);
+  if (!sameOrigin(request)) return json({ error: "Please submit this action from Ayllo." }, 403);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return json({ error: "Use JSON for this request." }, 415);
   const setDevCookie = deps.setDevCookie || writeDevCookie;
 
@@ -196,7 +197,7 @@ export async function authApi(request: Request, action: string, payload: Record<
   const email = emailOf(data.email);
   if (!email) return json({ error: "Enter a valid email address." }, 400);
   // Email links come back to /auth/confirm on this app, then continue to the page the person wanted.
-  const confirmUrl = (appOrigin(e) || url.origin) + "/auth/confirm?next=" + encodeURIComponent(safeNextPath(data.next));
+  const confirmUrl = (appOrigin(e) || requestOrigin(request)) + "/auth/confirm?next=" + encodeURIComponent(safeNextPath(data.next));
 
   try {
     const client: AuthClient = deps.client || await sessionClient(responseHeaders) as unknown as AuthClient;
@@ -243,9 +244,10 @@ const linkTypes = ["email", "signup", "magiclink", "recovery", "invite", "email_
  */
 export async function confirmEmail(request: Request, deps: AuthDeps = {}): Promise<Response> {
   const e = deps.env || env, url = new URL(request.url);
-  const next = safeNextPath(url.searchParams.get("next"), appOrigin(e) || url.origin);
+  const next = safeNextPath(url.searchParams.get("next"), appOrigin(e) || requestOrigin(request));
   const responseHeaders = new Headers({ "Cache-Control": "private, no-store" });
-  const go = (path: string) => { responseHeaders.set("Location", new URL(path, url.origin).toString()); return new Response(null, { status: 303, headers: responseHeaders }); };
+  // A relative Location keeps the browser on the host it used, whatever the server calls itself internally.
+  const go = (path: string) => { responseHeaders.set("Location", path); return new Response(null, { status: 303, headers: responseHeaders }); };
   const failed = (reason: string) => go("/login?error=" + reason + (next !== "/" ? "&next=" + encodeURIComponent(next) : ""));
   const tokenHash = url.searchParams.get("token_hash"), type = url.searchParams.get("type"), code = url.searchParams.get("code");
   if (!deps.client && !authConfigured(e)) return failed("unavailable");

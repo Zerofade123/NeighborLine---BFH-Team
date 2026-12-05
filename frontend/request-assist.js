@@ -54,7 +54,7 @@
     writer.innerHTML='<button type="button" class="button outline" id="write-request" disabled>Help write my request</button><p class="request-writer-note" id="request-writer-note">'+(session?'Checking whether AI writing is connected…':'Sign in to use optional AI writing. You can write and preview a request now.')+'</p><p id="request-writer-status" role="status"></p>';
     section.after(writer);
     const button=$('#write-request'),note=$('#request-writer-note');
-    if(session){try{const data=await api('matches');if(!form.isConnected)return;button.disabled=!data.aiSuggestionsAvailable;note.textContent=data.aiSuggestionsAvailable?'Optional: this button sends only your description to OpenAI to suggest a title and wording. Review the draft before publishing.':'AI writing is awaiting provider configuration. Your own words work just as well; edit below and preview your request.'}catch{if(form.isConnected)note.textContent='AI writing could not load. You can still type and publish your request.'}}
+    if(session){try{const data=await api('matches');if(!form.isConnected)return;button.disabled=!data.aiSuggestionsAvailable;note.textContent=data.aiSuggestionsAvailable?'Optional: this button sends only your description to Ayllo’s AI provider to suggest a title and wording. Review the draft before publishing.':'AI writing is awaiting provider configuration. Your own words work just as well; edit below and preview your request.'}catch{if(form.isConnected)note.textContent='AI writing could not load. You can still type and publish your request.'}}
     button.onclick=async()=>{
       if(!form.isConnected)return;
       const original=description.value,title=form.elements.title.value;

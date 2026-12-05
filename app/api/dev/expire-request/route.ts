@@ -3,13 +3,14 @@
 // another process. Available only where development sign-in is (never on Vercel, never in production).
 import { devAuthEnabled } from "../../../../lib/platform/auth";
 import { databaseMode, getDb } from "../../../../lib/platform/db";
+import { sameOrigin } from "../../../../lib/platform/origin";
 
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(request: Request) {
   if (!devAuthEnabled() || databaseMode() !== "pglite") return json({ error: "Not found." }, 404);
-  if (request.headers.get("origin") !== new URL(request.url).origin) return json({ error: "Please submit this action from Ayllo." }, 403);
+  if (!sameOrigin(request)) return json({ error: "Please submit this action from Ayllo." }, 403);
   let id: unknown;
   try { id = (await request.json()).requestId; } catch { return json({ error: "Invalid request." }, 400); }
   if (typeof id !== "string" || !id) return json({ error: "Invalid request." }, 400);
