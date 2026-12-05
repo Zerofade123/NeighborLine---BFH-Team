@@ -1,0 +1,225 @@
+/* Shared styles of the Settings sections. Tokens only. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+.lead {
+  color: var(--color-ink);
+}
+
+.inlineError {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-half);
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-caption);
+  color: var(--color-danger);
+}
+
+/* My area: CUNY campus quick picks */
+.quick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: calc(var(--space-2) * -1);
+}
+
+.quickLabel {
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  color: var(--color-muted);
+}
+
+.quickList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quickPick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-xs);
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+/* Keep a 44 px touch area around the 36 px pill. */
+.quickPick::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--control-xs) - var(--touch-target)) / 2) 0;
+}
+
+.quickPick:hover {
+  border-color: var(--color-border-strong);
+}
+
+.quickPick[aria-pressed="true"] {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+.quickPick:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+/* Phone */
+.code input {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-caps);
+}
+
+.numberRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.numberIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-md);
+  height: var(--control-md);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-full);
+}
+
+.numberText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.number {
+  white-space: nowrap;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.numberText .meta {
+  color: var(--color-success);
+  font-weight: var(--weight-semibold);
+}
+
+.toggles {
+  display: flex;
+  flex-direction: column;
+  border-top: var(--border);
+}
+
+.toggles > * {
+  padding-block: var(--space-2);
+  border-bottom: var(--border);
+}
+
+.saveState {
+  margin-left: auto;
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+/* Lists: call history, blocked neighbors */
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.row + .row {
+  border-top: var(--border);
+}
+
+.row:first-child {
+  padding-top: 0;
+}
+
+.row:last-child {
+  padding-bottom: 0;
+}
+
+.rowMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.rowTitle {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.sentence {
+  overflow-wrap: anywhere;
+}
+
+/* Account */
+.facts {
+  margin: 0;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.email {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
