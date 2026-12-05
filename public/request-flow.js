@@ -1,16 +1,21 @@
-/* Paid AI stays off. The guided demo uses fixed questions and optional browser speech. */
+/* Talk to Ayllo: a hands-free voice conversation.
+   Ayllo speaks a question, the microphone opens on its own, and the answer is sent when the person stops talking.
+   With live AI configured and a signed-in user, the server model leads the conversation; otherwise fixed questions do.
+   Nothing is published from here: the conversation always ends on the review screen. */
 (function(root){
   const questions=[
-    {key:'item',question:'What item would make home a little easier?',hint:'Name one item, for example a small desk or a reading chair.',max:90,required:true},
-    {key:'details',question:'What should a neighbor know about the item you need?',hint:'Size, preferences or anything essential. You can skip this if you are flexible.',max:1000},
-    {key:'area',question:'Which neighborhood should we look in?',hint:'A neighborhood name only. Keep your exact address private.',max:60,required:true},
-    {key:'pickup',question:'Do you have any pickup preferences?',hint:'For example, weekends or needing help lifting. You can arrange this privately later.',max:240},
-    {key:'name',question:'What first name would you like neighbors to see?',hint:'Only a first name, not your phone number or full contact details.',max:50,required:true}
+    {key:'item',question:'How can I help you today? Tell me the item you are looking for.',max:90,required:true},
+    {key:'details',question:'Anything a neighbor should know, like the size or color? You can say skip.',max:1000},
+    {key:'area',question:'Which neighborhood should I look in? Just the neighborhood, not your address.',max:60,required:true},
+    {key:'pickup',question:'Any pickup preferences, like weekends or help carrying it? You can say skip.',max:240},
+    {key:'name',question:'Last one: what first name should neighbors see?',max:50,required:true}
   ];
   const emptyAttributes={objectType:'',size:'',color:'',material:'',condition:''};
-  function cleanItem(value){return String(value||'').trim().replace(/^(?:i(?:’m|'m| am)?\s+looking for|looking for|i\s+(?:need|want|would like))\s+(?:an?\s+)?/i,'').replace(/[.!?]+$/,'').trim()}
+  const skipWords=/^(?:skip|no|nope|none|nothing|flexible|no preference|not really|that'?s it|n\/a|pass)[.!]*$/i;
+  const LANG='en-US';
+  function cleanItem(value){return String(value||'').trim().replace(/^(?:i(?:’m|'m| am)?\s+looking for|looking for|i\s+(?:need|want|would like))\s+/i,'').replace(/[.!?]+$/,'').trim()}
   function buildDraft(answers,base={}){
-    const item=cleanItem(answers.item);
+    const item=cleanItem(answers.item).replace(/^(A|An|The|Some)\b/,w=>w.toLowerCase());
     const error=!item?'Tell us which item you need.':!String(answers.area||'').trim()?'Add your neighborhood.':!String(answers.name||'').trim()?'Add a first name.':'';
     if(error)return {error};
     for(const q of questions)if(String(answers[q.key]||'').trim().length>q.max)return {error:'Please shorten your '+q.key+' answer.'};
@@ -21,72 +26,189 @@
     if(value.requestEntryMode==='guided'&&value.requestAnswers)return {...value.requestAnswers};
     return {item:cleanItem(value.title),details:value.description||'',area:value.area||'',pickup:value.pickup==='Pickup to be agreed privately.'?'':value.pickup||'',name:value.name||session?.name||''};
   }
-  let working={},answers={},index=0,recognition=null,aiMode=false,aiQuestion='',aiTurns=0;
-  function cleanup(){recognition?.dispose();recognition=null;try{root.speechSynthesis?.cancel()}catch{}}
-  function readAloud(text,status){
-    cleanup();
-    if(!root.speechSynthesis||!root.SpeechSynthesisUtterance){if(status)status.textContent='Read-aloud is unavailable here. The question is shown above.';return}
-    const utterance=new root.SpeechSynthesisUtterance(text);utterance.lang=root.navigator?.language||'en-US';
-    utterance.onerror=()=>{if(status?.isConnected)status.textContent='Read-aloud could not start. You can read the question above.'};
-    root.speechSynthesis.speak(utterance);
+
+  // Conversation state. `generation` changes on every cleanup, so late callbacks from a closed chat do nothing.
+  let working={},answers={},brain='script',index=0,turns=0,lastQuestion='',phase='idle',micBlocked=false;
+  let recognition=null,listenTimer=null,speechTimer=null,generation=0;
+  const Recognition=()=>root.SpeechRecognition||root.webkitSpeechRecognition;
+  const canSpeak=()=>!!(root.speechSynthesis&&root.SpeechSynthesisUtterance);
+
+  function cleanup(){
+    generation++;
+    clearTimeout(listenTimer);clearTimeout(speechTimer);
+    const previous=recognition;recognition=null;
+    if(previous){previous.onresult=previous.onerror=previous.onend=null;try{previous.abort()}catch{}}
+    try{root.speechSynthesis?.cancel()}catch{}
   }
+
   function open(value={}){
     working={...value,photos:[],kind:'request'};
-    show('<div class="dialog-intro"><span class="eyebrow">A REQUEST, YOUR WAY</span><h2>How would you like to start?</h2><p>Tell us what would help your home. Both paths end with a summary you can edit before publishing.</p></div><div class="request-paths"><button class="request-path" id="choose-talk"><span class="path-icon">'+icon('volume')+'</span><span><b>Talk to Ayllo</b><small>Answer one question at a time. Speak or type your answers.</small><em>Guided demo · live AI is off</em></span></button><button class="request-path" id="choose-type"><span class="path-icon">'+icon('books')+'</span><span><b>Type it myself</b><small>Write your request at your own pace.</small><em>Simple form · no photos</em></span></button></div><div class="notice">Your draft stays on this device until you publish. Paid AI, phone calls and verification texts are off. The guided demo follows fixed questions; it is not a live AI conversation.</div>','Ask for an item');
-    if(!session&&aiConfigured){$('#choose-talk em').textContent='Live AI · sign in to use it';$('#modal-content .notice').textContent='Sign in to talk with the live AI. Without signing in you can try the guided demo, which asks fixed questions. Nothing is published until you review and confirm.'}
-    if(session&&root.aylloCommunity?.aiReady?.()){$('#choose-talk em').textContent='Live AI available · optional';$('#modal-content .notice').textContent='Live AI is available after your explicit consent. You can also use the guided demo without a paid AI call. Nothing is published until you review and confirm.'}
+    const live=session&&root.aylloCommunity?.aiReady?.();
+    show('<div class="dialog-intro"><h2>How would you like to ask?</h2><p>Both end with a short summary you check before anything is published.</p></div><div class="request-paths"><button class="request-path" id="choose-talk"><span class="path-icon">'+icon('mic')+'</span><span><b>Talk to Ayllo</b><small>Just say what you need. Ayllo asks a few questions out loud.</small><em>'+(live?'Live AI · voice':!session&&aiConfigured?'Live AI · sign in to use it':'Voice · set questions')+'</em></span></button><button class="request-path" id="choose-type"><span class="path-icon">'+icon('books')+'</span><span><b>Type it myself</b><small>Fill in a short form at your own pace.</small><em>Simple form · no photos</em></span></button></div>','Ask for an item');
     $('#choose-talk').onclick=()=>start(working);
-    $('#choose-type').onclick=()=>{draft={...working,requestEntryMode:'typed'};delete draft.requestAnswers;composerMode='request';draftPhotos=[];renderComposer()};
+    $('#choose-type').onclick=()=>toForm();
   }
+
   function start(value={}){
-    working={...value};answers=answersFrom(value);index=0;aiMode=false;aiTurns=0;
-    if(!session&&aiConfigured){show('<div class="dialog-intro"><h2>Talk to Ayllo.</h2><p>Sign in to have a real conversation with Ayllo’s AI. It asks follow-up questions and writes your request summary for you.</p></div><a class="button primary wide" href="/signin-with-chatgpt?return_to=%2F" target="_top">Sign in to talk with Ayllo</a><button class="text-button" id="guided-without-signin">Try the guided demo without signing in</button>','Talk to Ayllo');$('#guided-without-signin').onclick=()=>renderQuestion();return}
-    if(!session||!root.aylloCommunity?.aiReady?.()){renderQuestion();return}
-    show('<div class="dialog-intro"><h2>Talk to Ayllo.</h2><p>Ayllo can ask follow-up questions and turn your answers into a request summary. You stay in control of publishing.</p></div><div class="notice">Live AI sends the current question, your answer and the request details understood so far to OpenAI. Do not share private contact details. Browser voice transcription is optional and needs separate consent.</div><button class="button primary" id="live-ai-start">Agree and start AI conversation</button><p id="live-ai-status" role="status"></p><button class="text-button" id="live-ai-demo">Use the guided demo instead</button>','Talk to Ayllo');
-    $('#live-ai-start').onclick=()=>{aiMode=true;advanceAI('','')};
-    $('#live-ai-demo').onclick=()=>{aiMode=false;renderQuestion()};
+    // A conversation always starts fresh; only the first name carries over. Saved drafts stay available in the form.
+    working={...value};answers={item:'',details:'',area:'',pickup:'',name:answersFrom(value).name||''};
+    if(!session&&aiConfigured){
+      show('<div class="talk-intro"><span class="talk-orb static" aria-hidden="true">'+icon('mic')+'</span><h2>Talk to Ayllo</h2><p>Sign in to have a real conversation with Ayllo’s AI. It asks follow-up questions and writes your request for you.</p><a class="button primary" href="/signin-with-chatgpt?return_to=%2F" target="_top">Sign in to talk with Ayllo</a><button class="text-button" id="talk-without-signin">Try it with set questions, no sign-in</button></div>','Talk to Ayllo');
+      $('#talk-without-signin').onclick=()=>intro('script');return;
+    }
+    intro(session&&root.aylloCommunity?.aiReady?.()?'ai':'script');
   }
-  async function advanceAI(answer,question){
-    const marker=$('#guide-answer-form')||$('#live-ai-start');
-    const status=$('#guide-status')||$('#live-ai-status'),button=$('#guide-next')||$('#live-ai-start');
-    if(aiTurns>7){status.textContent='This conversation reached its turn limit. Continue with the guided demo or switch to typing.';return}
-    button.disabled=true;status.textContent='Ayllo is thinking about your answer…';
+
+  // One tap starts everything: the tap is the consent, and browsers need it to open the microphone and play speech.
+  function intro(mode){
+    brain=mode;
+    const voice=!!Recognition();
+    show('<div class="talk-intro"><span class="talk-orb static" aria-hidden="true">'+icon('mic')+'</span><h2>Talk to Ayllo</h2><p>'+(voice?'Ayllo will ask a few questions out loud. Just answer by speaking, like a phone call.':'Ayllo will ask a few questions. Voice isn’t available in this browser, so you can type your answers in the chat.')+'</p><p class="small-note">'+(voice?'Your browser turns your voice into text. No recording is kept. ':'')+(mode==='ai'?'The text of your answers is sent to OpenAI so Ayllo can understand them. ':'')+'Don’t share your phone number or address. Nothing is published until you review it.</p><button class="button primary" id="talk-start">'+icon('mic')+(voice?'Start talking':'Start')+'</button><button class="text-button" id="talk-form">Type it myself instead</button></div>','Talk to Ayllo');
+    $('#talk-start').onclick=beginChat;
+    $('#talk-form').onclick=()=>toForm();
+  }
+
+  function beginChat(){
+    show('<div class="talk" data-phase="idle"><div class="talk-top"><span class="talk-badge '+(brain==='ai'?'':'script')+'" id="talk-badge">'+(brain==='ai'?'Live AI':'Set questions')+'</span><button class="text-button" id="talk-to-form">Use the form instead</button></div><div class="talk-chips" id="talk-chips"></div><div class="talk-log" id="talk-log" aria-live="polite"></div><div class="talk-dock"><button class="talk-orb" id="talk-orb" type="button" aria-label="Talk">'+icon('mic')+'</button><p class="talk-status" id="talk-status" role="status"></p><form class="talk-type" id="talk-type"><label class="sr-only" for="talk-input">Your answer</label><input id="talk-input" autocomplete="off" maxlength="1000" placeholder="Or type your answer"><button class="icon-button" aria-label="Send answer">'+icon('arrow')+'</button></form></div></div>','Talk to Ayllo');
+    micBlocked=!Recognition();turns=0;index=0;
+    $('#talk-to-form').onclick=()=>toForm();
+    $('#talk-orb').onclick=onOrb;
+    $('#talk-type').onsubmit=e=>{e.preventDefault();const input=$('#talk-input'),text=input.value.trim();if(!text||phase==='thinking')return;input.value='';stopVoice();bubble('user',text);answer(text)};
+    renderChips();
+    const hello=answers.name?'Hi '+answers.name+'! ':'Hi! ';
+    if(brain==='ai'){ask(hello+'How can I help you today? Tell me what you are looking for.');return}
+    index=nextIndex(0);
+    if(index>=questions.length){finish();return}
+    ask(hello+questions[index].question);
+  }
+
+  // ---- Chat building blocks ----
+  function setPhase(next,status){
+    phase=next;const talk=$('.talk');if(!talk)return;
+    talk.dataset.phase=next;
+    $('#talk-status').textContent=status??({listening:'Listening… tap when you’re done',speaking:'Ayllo is speaking · tap to skip',thinking:'Ayllo is thinking…',idle:micBlocked?'Type your answer below':'Tap the microphone to answer'})[next];
+    $('#talk-orb').setAttribute('aria-label',({listening:'Stop listening and send',speaking:'Skip and answer now',thinking:'Please wait',idle:'Start talking'})[next]);
+  }
+  function bubble(who,text){
+    const log=$('#talk-log');if(!log)return null;
+    const row=document.createElement('div');row.className='bubble-row '+who;
+    if(who==='ai')row.innerHTML='<span class="guide-avatar" aria-hidden="true">a</span>';
+    const p=document.createElement('p');p.className='bubble';p.textContent=text;row.append(p);log.append(row);
+    row.scrollIntoView({block:'nearest',behavior:'smooth'});
+    return p;
+  }
+  function renderChips(){
+    const host=$('#talk-chips');if(!host)return;
+    host.innerHTML=[['item','Item'],['area','Neighborhood'],['pickup','Pickup'],['name','Name']].filter(([k])=>answers[k]).map(([k,label])=>'<span><b>'+label+':</b> '+esc(String(answers[k]).slice(0,40))+'</span>').join('');
+  }
+  function ask(text){lastQuestion=text;bubble('ai',text);speak(text,listen)}
+  function speak(text,then){
+    const gen=generation;let done=false;
+    const finish=()=>{if(done||gen!==generation)return;done=true;clearTimeout(speechTimer);then()};
+    if(!canSpeak()){finish();return}
+    try{root.speechSynthesis.cancel()}catch{}
+    const utterance=new root.SpeechSynthesisUtterance(text);utterance.lang=LANG;utterance.rate=1.02;
+    const voices=root.speechSynthesis.getVoices().filter(v=>v.lang?.startsWith('en'));
+    utterance.voice=voices.find(v=>/natural|google us|samantha|aria|jenny/i.test(v.name))||voices.find(v=>v.lang===LANG)||null;
+    utterance.onend=finish;utterance.onerror=finish;
+    setPhase('speaking');
+    // Some browsers never fire onend; never leave the person waiting.
+    speechTimer=setTimeout(finish,Math.max(4000,text.length*95));
+    root.speechSynthesis.speak(utterance);
+  }
+  function stopVoice(){
+    clearTimeout(listenTimer);
+    const previous=recognition;recognition=null;
+    if(previous){previous.onresult=previous.onerror=previous.onend=null;try{previous.abort()}catch{}}
+    try{root.speechSynthesis?.cancel()}catch{}
+  }
+  function listen(){
+    if(!$('.talk'))return;
+    if(micBlocked){setPhase('idle');$('#talk-input')?.focus();return}
+    const R=Recognition(),gen=generation;let heard='',live=null,failed='';
+    let current;try{current=new R()}catch{micBlocked=true;setPhase('idle');return}
+    recognition=current;
+    current.lang=LANG;current.continuous=false;current.interimResults=true;current.maxAlternatives=1;
+    current.onresult=e=>{
+      if(gen!==generation)return;
+      heard=Array.from(e.results).map(r=>r[0].transcript).join('').trim();
+      if(!heard)return;
+      if(!live){live=bubble('user',heard);live?.classList.add('pending')}else live.textContent=heard;
+    };
+    current.onerror=e=>{
+      if(gen!==generation)return;
+      if(e.error==='not-allowed'||e.error==='service-not-allowed'){micBlocked=true;failed='The microphone is blocked. Allow it in your browser’s address bar, or type below.'}
+      else if(e.error==='no-speech')failed='I didn’t hear anything. Tap the microphone and try again.';
+      else if(e.error==='audio-capture'){micBlocked=true;failed='No microphone was found. You can type your answer below.'}
+      else if(e.error==='network'){micBlocked=true;failed='The browser’s speech service is unavailable. You can type your answer below.'}
+      else if(e.error!=='aborted')failed='Listening stopped. Tap the microphone to try again.';
+    };
+    current.onend=()=>{
+      if(gen!==generation||recognition!==current)return;
+      recognition=null;clearTimeout(listenTimer);
+      if(heard){live?.classList.remove('pending');answer(heard.slice(0,1000));return}
+      live?.closest('.bubble-row')?.remove();
+      setPhase('idle',failed||undefined);
+      if(micBlocked)$('#talk-input')?.focus();
+    };
+    try{current.start();setPhase('listening');listenTimer=setTimeout(()=>{try{current.stop()}catch{}},30000)}
+    catch{recognition=null;setPhase('idle','The microphone could not start. Tap to try again, or type below.')}
+  }
+  function onOrb(){
+    if(phase==='speaking'){try{root.speechSynthesis.cancel()}catch{}return} // the speech callback then opens the microphone
+    if(phase==='listening'){try{recognition?.stop()}catch{}return}
+    if(phase==='thinking')return;
+    if(micBlocked){$('#talk-input')?.focus();return}
+    listen();
+  }
+
+  // ---- The two brains ----
+  function answer(text){if(brain==='ai')aiTurn(text);else scriptTurn(text)}
+  function nextIndex(from){let i=from;while(i<questions.length&&String(answers[questions[i].key]||'').trim())i++;return i}
+  function scriptTurn(text){
+    const q=questions[index];if(!q){finish();return}
+    const skip=skipWords.test(text.trim());
+    if(q.required&&skip){ask('I need this one to find a match. '+q.question);return}
+    answers[q.key]=skip?'':(q.key==='item'?cleanItem(text):text).slice(0,q.max);
+    renderChips();
+    index=nextIndex(index+1);
+    if(index>=questions.length){finish();return}
+    ask(['Got it. ','Thanks. ','Okay. '][index%3]+questions[index].question);
+  }
+  async function aiTurn(text){
+    if(turns>7){finish();return}
+    const gen=generation;setPhase('thinking');
     try{
       const fields=Object.fromEntries(questions.map(q=>[q.key,String(answers[q.key]||'')]));
-      const data=await send('enrichment',{action:'request-conversation',answer,question,fields,turn:aiTurns,consent:true});
-      if(!marker.isConnected)return;
-      if(!data.turn){status.textContent=data.message;return}
-      answers=data.turn.fields;aiQuestion=data.turn.question;aiTurns++;
-      if(data.turn.ready){const result=buildDraft(answers,working);if(result.error){status.textContent=result.error;return}draft=result.draft;draftPhotos=[];composerMode='request';draftStore(draft).catch(()=>{});renderReview()}
-      else renderQuestion();
-    }catch(error){if(marker.isConnected)status.textContent=error.message+' Your answer is still here. You can use the guided demo or switch to typing.'}
-    finally{if(marker.isConnected)button.disabled=false}
+      const data=await send('enrichment',{action:'request-conversation',answer:text,question:lastQuestion,fields,turn:turns,consent:true});
+      if(gen!==generation)return;
+      if(!data.turn){toScript(data.message);return}
+      answers={...answers,...data.turn.fields};turns++;renderChips();
+      if(data.turn.ready){finish();return}
+      ask(data.turn.question);
+    }catch(error){if(gen===generation)toScript(error.message)}
   }
-  function renderQuestion(){
-    const q=aiMode?{key:'reply',question:aiQuestion,hint:'Answer in your own words. If a detail is optional, you can say “skip” or “flexible”.',max:1000,required:true}:questions[index];
-    const understood=[answers.item?'Item: '+answers.item:'',answers.area?'Neighborhood: '+answers.area:''].filter(Boolean);
-    show('<div class="guide-topline"><span class="eyebrow">TALK TO AYLLO</span><span class="guide-demo">Guided demo · AI off</span></div><div class="guide-progress" aria-label="Question '+(index+1)+' of '+questions.length+'"><span style="width:'+((index+1)/questions.length*100)+'%"></span></div><p class="guide-step">Question '+(index+1)+' of '+questions.length+'</p><div class="guide-question"><span class="guide-avatar">a</span><div><h2>'+esc(q.question)+'</h2><p>'+esc(q.hint)+'</p><button class="text-button" id="read-question">Hear this question</button></div></div><form id="guide-answer-form"><label class="field">Your answer<textarea id="guide-answer" name="answer" maxlength="'+q.max+'" '+(q.required?'required':'')+' placeholder="'+(q.required?'Type here, or use the microphone below.':'Optional. Type, speak, or choose Skip.')+'">'+esc(answers[q.key]||'')+'</textarea></label><details class="guide-voice-options"><summary>Answer with your voice</summary><label class="check-field"><input id="guide-voice-consent" type="checkbox"><span><b>Use my microphone for this answer</b><small>Your browser’s speech provider may process the audio. Ayllo stores only the text you publish, not a recording.</small></span></label><button class="button outline" type="button" id="guide-dictate">Speak my answer</button><button class="text-button" type="button" id="guide-stop" hidden>Stop listening</button></details><p class="guide-status" id="guide-status" role="status"></p><p class="form-error" id="guide-error" role="alert" hidden></p><div class="form-actions"><button type="button" class="button outline" id="guide-back">'+(index?'Previous':'Choose another way')+'</button><div class="guide-next">'+(!q.required?'<button type="button" class="text-button" id="guide-skip">Skip</button>':'')+'<button class="button primary" id="guide-next">'+(index===questions.length-1?'Review my summary':'Continue')+'</button></div></div></form><aside class="guide-understood"><b>What I’ve understood</b><p>'+ (understood.length?understood.map(esc).join('<br>'):'Your summary will grow as you answer. Nothing has been published.')+'</p><button class="text-button" id="guide-type">Switch to typing</button></aside>','Guided request');
-    const form=$('#guide-answer-form'),field=$('#guide-answer'),status=$('#guide-status');
-    if(aiMode){$('.guide-demo').textContent='Live AI conversation';$('.guide-step').textContent='Conversation · Answer '+aiTurns;$('.guide-progress').setAttribute('aria-label','AI conversation in progress');$('#guide-back').textContent='Choose another way';$('#guide-next').textContent='Send answer';const fallback=document.createElement('button');fallback.type='button';fallback.className='text-button';fallback.textContent='Continue with the guided demo';fallback.onclick=()=>{aiMode=false;index=0;renderQuestion()};$('.guide-understood').append(fallback)}
-    function save(){if(!aiMode)answers[q.key]=field.value.trim()}
-    function keepDraft(){const result=buildDraft(answers,working);return result.draft||{...working,kind:'request',photos:[],title:answers.item,description:answers.details,area:answers.area,pickup:answers.pickup,name:answers.name,requestEntryMode:'guided',requestAnswers:{...answers}}}
-    function next(skip=false){if(aiMode){if(field.value.trim()){cleanup();advanceAI(field.value.trim(),q.question)}return}save();cleanup();if(skip)answers[q.key]='';if(q.required&&!answers[q.key])return;if(index<questions.length-1){index++;renderQuestion();return}const result=buildDraft(answers,working);if(result.error){$('#guide-error').hidden=false;$('#guide-error').textContent=result.error;return}draft=result.draft;draftPhotos=[];composerMode='request';draftStore(draft).catch(()=>{});renderReview()}
-    form.onsubmit=e=>{e.preventDefault();next()};
-    $('#guide-skip')?.addEventListener('click',()=>next(true));
-    $('#guide-back').onclick=()=>{save();if(!aiMode&&index){index--;renderQuestion()}else open(keepDraft())};
-    $('#guide-type').onclick=()=>{save();draft={...keepDraft(),requestEntryMode:'typed'};delete draft.requestAnswers;draftPhotos=[];renderComposer()};
-    $('#read-question').onclick=()=>readAloud(q.question+' '+q.hint,status);
-    const Recognition=root.SpeechRecognition||root.webkitSpeechRecognition;
-    const startButton=$('#guide-dictate'),stopButton=$('#guide-stop'),nextButton=$('#guide-next');
-    if(!Recognition){startButton.disabled=true;status.textContent='Microphone transcription is not available in this browser. You can type every answer.'}
-    function prepareRecognition(){
-      recognition=root.aylloRequestAssist.createDictation({Recognition,maxLength:q.max,isCurrent:()=>form.isConnected,onText:text=>{field.value=text},onStatus:text=>{if(form.isConnected)status.textContent=text},onState:listening=>{field.readOnly=listening;nextButton.disabled=listening;startButton.hidden=listening;stopButton.hidden=!listening}});
-    }
-    startButton.onclick=()=>{if(!$('#guide-voice-consent').checked){status.textContent='Agree to microphone transcription first, or type your answer.';$('#guide-voice-consent').focus();return}cleanup();prepareRecognition();recognition.start(field.value)};
-    stopButton.onclick=()=>recognition?.stop();
+  function toScript(reason){
+    brain='script';
+    const badge=$('#talk-badge');if(badge){badge.textContent='Set questions';badge.classList.add('script')}
+    bubble('note','Live AI couldn’t answer'+(reason?': '+reason:'.')+' I’ll continue with a few set questions.');
+    index=nextIndex(0);
+    if(index>=questions.length){finish();return}
+    ask(questions[index].question);
   }
+  function finish(){
+    const result=buildDraft(answers,working);
+    if(result.error){brain='script';index=nextIndex(0);if(index<questions.length){ask('Almost done. '+questions[index].question);return}}
+    if(!result.draft){setPhase('idle',result.error);return}
+    draft=result.draft;draftPhotos=[];composerMode='request';draftStore(draft).catch(()=>{});
+    const line='Thanks! Here’s your request. Check it, then publish when you’re ready.';
+    bubble('ai',line);speak(line,()=>renderReview());
+  }
+  function keepDraft(){const result=buildDraft(answers,working);return result.draft||{...working,kind:'request',photos:[],title:answers.item||'',description:answers.details||'',area:answers.area||'',pickup:answers.pickup||'',name:answers.name||'',requestAnswers:{...answers}}}
+  function toForm(){draft={...keepDraft(),requestEntryMode:'typed'};delete draft.requestAnswers;composerMode='request';draftPhotos=[];renderComposer()}
+
   function summary(value){
     return '<section class="request-summary"><span class="eyebrow">YOUR REQUEST SUMMARY</span><h2>'+esc(value.title)+'</h2><p class="summary-description">'+esc(value.description)+'</p><dl><div><dt>Neighborhood</dt><dd>'+esc(value.area)+'</dd></div><div><dt>Pickup preferences</dt><dd>'+esc(value.pickup||'To be agreed privately')+'</dd></div><div><dt>Shared as</dt><dd>'+esc(value.name)+'</dd></div></dl><p class="card-summary">Your title, description, neighborhood and first name will be public. No photo, recording or conversation transcript is published.</p></section><label class="check-field summary-confirm"><input type="checkbox" id="request-summary-confirm"><span><b>This summary is correct and ready to share.</b><small>Review the words and keep exact addresses and phone numbers private.</small></span></label>';
   }
-  root.aylloRequestFlow={open,start,cleanup,summary,buildDraft,questions};
+  root.aylloRequestFlow={open,start,cleanup,summary,buildDraft,questions,skipWords};
 })(window);

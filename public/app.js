@@ -19,6 +19,7 @@ const paths = {
  phone:'<path d="M6 3H3v4c0 8 6 14 14 14h4v-5l-5-2-2 3c-3-1-6-4-7-7l3-2-2-5Z"/>',
  volume:'<path d="M3 9h4l5-5v16l-5-5H3ZM16 8s4 4 0 8m3-11s7 7 0 14"/>',
  check:'<path d="m5 12 4 4 10-10"/>',
+ mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
  bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7ZM10 20a2 2 0 0 0 4 0"/>',
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
@@ -146,10 +147,9 @@ function renderReview(){
  const isRequest=composerMode==='request';
  const item={...draft,kind:composerMode,photos:isRequest?[]:draftPhotos,status:'available'};
  const summary=isRequest?window.aylloRequestFlow.summary(item):'<div class="review-heading">Free to share · Public after publishing · Available until reserved or given</div>'+detailHTML(item);
- show('<div class="dialog-intro"><h2>'+(isRequest?'Here’s your request.':'Looking good. One last look?')+'</h2><p>'+(isRequest?'Does this describe what you need? Edit anything, then confirm and publish.':'This is how your listing will appear to your neighbors.')+'</p></div>'+summary+'<p id="publish-error" class="form-error" role="alert" hidden></p><div class="form-actions"><div class="review-edit-actions"><button class="button outline" id="edit-draft">'+(isRequest?'Edit text & details':'Keep editing')+'</button>'+(isRequest&&draft.requestEntryMode==='guided'?'<button class="text-button" id="edit-guide-answers">Change my answers</button>':'')+'</div><button class="button primary" id="publish-listing" '+(isRequest?'disabled':'')+'>'+(isRequest?'Publish request':'Publish listing')+'</button></div><div id="publish-signin"></div>','Review and publish');
+ show('<div class="dialog-intro"><h2>'+(isRequest?'Here’s your request.':'Looking good. One last look?')+'</h2><p>'+(isRequest?'Does this describe what you need? Edit anything, then confirm and publish.':'This is how your listing will appear to your neighbors.')+'</p></div>'+summary+'<p id="publish-error" class="form-error" role="alert" hidden></p><div class="form-actions"><div class="review-edit-actions"><button class="button outline" id="edit-draft">'+(isRequest?'Edit text & details':'Keep editing')+'</button>'+'</div><button class="button primary" id="publish-listing" '+(isRequest?'disabled':'')+'>'+(isRequest?'Publish request':'Publish listing')+'</button></div><div id="publish-signin"></div>','Review and publish');
  bindGallery(item);
  $('#edit-draft').onclick=()=>{if(isRequest){draft.requestEntryMode='typed';delete draft.requestAnswers}renderComposer()};
- $('#edit-guide-answers')?.addEventListener('click',()=>window.aylloRequestFlow.start(draft));
  const publish=$('#publish-listing');
  $('#request-summary-confirm')?.addEventListener('change',e=>{publish.disabled=!e.target.checked});
  publish.onclick=async()=>{

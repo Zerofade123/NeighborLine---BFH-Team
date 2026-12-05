@@ -18,3 +18,10 @@ test('guided drafts preserve answers for editing and discard legacy request phot
  const draft=buildDraft(answers,base).draft;assert.equal(draft.photos.length,0);assert.equal(draft.requestEntryMode,'guided');assert.equal(draft.requestAnswers.details,answers.details);assert.ok(!draft.description.includes('old words'));
  const edited=buildDraft({...draft.requestAnswers,area:'Brookside'},draft).draft;assert.equal(edited.area,'Brookside');assert.equal(edited.name,'Maya');
 });
+test('spoken answers become clean titles and skip words are recognized',()=>{
+ const {skipWords}=window.aylloRequestFlow;
+ assert.equal(buildDraft({...answers,item:'A reading lamp'}).draft.title,'Looking for a reading lamp');
+ assert.equal(buildDraft({...answers,item:'I need a sofa.'}).draft.title,'Looking for a sofa');
+ for(const word of ['skip','No','flexible','nothing.'])assert.ok(skipWords.test(word),word);
+ assert.ok(!skipWords.test('Oak Park'));
+});
