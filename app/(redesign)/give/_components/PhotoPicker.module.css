@@ -1,0 +1,155 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+  background: var(--color-surface);
+  border: var(--border);
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.dragging {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+.invalid {
+  border-color: var(--color-danger);
+}
+
+.dropIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  margin-bottom: var(--space-1);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-full);
+}
+
+.dropTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-20);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-title);
+  letter-spacing: var(--tracking-title);
+}
+
+.dropHint {
+  max-width: var(--measure);
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+  margin-block: var(--space-1);
+}
+
+.picker > .buttons {
+  justify-content: flex-start;
+  margin-block: 0;
+}
+
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .thumbs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.thumbPhoto {
+  position: relative;
+  width: 100%;
+}
+
+.cover {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+}
+
+.remove {
+  position: absolute;
+  top: var(--space-half);
+  right: var(--space-half);
+}
+
+.coverNote {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  font-size: var(--text-13);
+  color: var(--color-muted);
+}
+
+.addTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  font-size: var(--text-13);
+  color: var(--color-muted);
+  background: var(--color-sunken);
+  border: var(--border);
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+/* On a phone the buttons under the photos do the job: no extra tile taking a whole row. */
+@media (max-width: 767px) {
+  .addCell {
+    display: none;
+  }
+}
+
+.busy {
+  cursor: progress;
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  font-weight: var(--weight-medium);
+  color: var(--color-danger);
+}
