@@ -28,8 +28,8 @@ export const openai: Provider = {
         }),
       });
       if (!response.ok) return null;
-      const body: any = await response.json();
-      const text = body?.output?.flatMap((item: any) => item.content || []).filter((part: any) => part.type === "output_text").map((part: any) => part.text).join("");
+      const body = (await response.json()) as { output?: { content?: { type?: string; text?: string }[] }[] } | null;
+      const text = body?.output?.flatMap((item) => item.content || []).filter((part) => part.type === "output_text").map((part) => part.text).join("");
       return parseStructured(text, schema);
     } catch {
       return null;

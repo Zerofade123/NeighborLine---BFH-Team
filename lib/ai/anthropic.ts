@@ -47,11 +47,11 @@ export const anthropic: Provider = {
         }),
       });
       if (!response.ok) return null;
-      const body: any = await response.json();
+      const body = (await response.json()) as { stop_reason?: string; content?: { type?: string; text?: string }[] } | null;
       // A refusal or a truncated answer is not guaranteed to fit the schema.
       if (body?.stop_reason === "refusal" || body?.stop_reason === "max_tokens") return null;
       // The reply can start with thinking blocks: read the text blocks by type, never by position.
-      const text = Array.isArray(body?.content) ? body.content.filter((block: any) => block?.type === "text").map((block: any) => block.text).join("") : "";
+      const text = Array.isArray(body?.content) ? body.content.filter((block) => block?.type === "text").map((block) => block.text).join("") : "";
       return parseStructured(text, schema);
     } catch {
       return null;
