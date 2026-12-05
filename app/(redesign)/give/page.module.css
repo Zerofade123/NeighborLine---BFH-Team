@@ -1,0 +1,192 @@
+/* Give: three steps on one page, in a narrow column. */
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.step {
+  display: block;
+  margin-bottom: var(--space-half);
+  font-family: var(--font-body);
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-caption);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.anchor {
+  border-radius: var(--radius);
+}
+
+.anchor:focus {
+  outline: none;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.food {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.inlineError {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  font-weight: var(--weight-medium);
+  color: var(--color-danger);
+}
+
+.detailsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius);
+}
+
+.detailsHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.subTitle {
+  font-size: var(--text-16);
+  line-height: var(--leading-title);
+}
+
+.muted {
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+.suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* Step 3: the card as it will look on the board, and the lines a neighbor reads on the item page. */
+.preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-sunken);
+  border-radius: var(--radius);
+}
+
+@media (min-width: 768px) {
+  .preview {
+    grid-template-columns: minmax(0, calc(var(--space-12) * 2.5)) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.previewCard {
+  max-width: calc(var(--space-12) * 2.5);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.lines dt {
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+.lines dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.description {
+  white-space: pre-line;
+}
+
+.allowed {
+  margin-top: var(--space-1);
+}
+
+.submit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+/* The small success moment after posting. */
+.success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.successMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-10);
+  height: var(--space-10);
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-radius: var(--radius-full);
+  animation: pop var(--duration-slow) var(--ease-out) both;
+}
+
+.successTitle {
+  font-size: var(--text-32);
+}
+
+.successText {
+  color: var(--color-muted);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
