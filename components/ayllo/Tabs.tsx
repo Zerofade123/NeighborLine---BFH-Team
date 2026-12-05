@@ -10,6 +10,8 @@ export interface TabItem<T extends string> {
   label: string;
   /** A small number after the label, e.g. requests to review. Hidden when 0. */
   count?: number;
+  /** What the count means, for screen readers: " to review" (default), " items", etc. */
+  countLabel?: string;
 }
 
 export interface TabsProps<T extends string> {
@@ -65,7 +67,7 @@ export function Tabs<T extends string>({ label, idBase, tabs, value, onChange, f
             {tab.count ? (
               <span className={styles.count}>
                 {tab.count}
-                <span className="ayllo-sr-only"> to review</span>
+                <span className="ayllo-sr-only">{tab.countLabel ?? " to review"}</span>
               </span>
             ) : null}
           </button>

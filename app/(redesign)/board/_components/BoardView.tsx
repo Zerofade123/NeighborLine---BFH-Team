@@ -155,8 +155,8 @@ export function BoardView() {
   }
 
   const tabs = [
-    { id: "items" as const, label: "Items to pick up", count: data ? shownOffers.length : undefined },
-    { id: "asking" as const, label: "Neighbors asking", count: data ? shownRequests.length : undefined },
+    { id: "items" as const, label: "Items to pick up", count: data ? shownOffers.length : undefined, countLabel: " items" },
+    { id: "asking" as const, label: "Neighbors asking", count: data ? shownRequests.length : undefined, countLabel: " requests" },
   ];
 
   let body;
