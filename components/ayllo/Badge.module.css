@@ -4,7 +4,7 @@
   gap: var(--space-half);
   min-height: var(--space-3);
   padding: 0 var(--space-1);
-  border: 1px solid transparent;
+  border: var(--hairline) solid transparent;
   border-radius: var(--radius-full);
   font-size: var(--text-13);
   font-weight: var(--weight-semibold);

@@ -492,7 +492,7 @@ export function Gallery() {
 
       <Block id="items" title="ItemCard" note="Giver first, 4:5 photo, no Free badge. Example badge only on demo items.">
         <div className={styles.itemGrid}>
-          <ItemCard item={textbook} featured className={styles.featured} priority />
+          <ItemCard item={textbook} featured priority />
           <ItemCard item={pantry} />
           <ItemCard item={calculator} />
           <ItemCard item={chair} />
@@ -682,7 +682,7 @@ export function Gallery() {
 
       <Block id="empty" title="EmptyState, Skeleton" note="An empty state is never a blank box. Skeletons have the size of what is loading.">
         <div className={styles.grid2}>
-          <Card>
+          <div>
             <EmptyState
               icon="bell"
               title="Nothing matches yet"
@@ -694,16 +694,16 @@ export function Gallery() {
                 <p className="ayllo-caption">Graphing calculator · asked 2 days ago</p>
               </div>
             </EmptyState>
-          </Card>
-          <Card>
+          </div>
+          <div>
             <EmptyState tone="error" title="We couldn’t load your matches" description="Check your connection and try again." actions={<Button iconStart="refresh">Try again</Button>} />
-          </Card>
-          <Card>
+          </div>
+          <div>
             <EmptyState icon="search" title="Can’t find it?" description="Ask once and Ayllo will watch for it." actions={<><Button variant="primary">Ask for it</Button><Button variant="quiet">Clear filters</Button></>} />
-          </Card>
-          <Card>
+          </div>
+          <div>
             <EmptyState compact icon="ban" title="You haven’t blocked anyone" description="Blocked neighbors appear here." headingLevel={3} />
-          </Card>
+          </div>
         </div>
         <SkeletonGroup label="Loading examples" className={styles.grid3}>
           <div className={styles.stack}>
@@ -732,14 +732,14 @@ export function Gallery() {
         </div>
         <div className={styles.row}>
           <Sample label="Medium (landing hero)">
-            <div className={styles.row}>
+            <div className={styles.orbRow}>
               {orbStates.map((state) => (
                 <VoiceOrb key={state} state={state} size="md" label={orbLabels[state]} hideText />
               ))}
             </div>
           </Sample>
           <Sample label="Small (inline, simulated call)">
-            <div className={styles.row}>
+            <div className={styles.orbRow}>
               {orbStates.map((state) => (
                 <VoiceOrb key={state} state={state} size="sm" label={orbLabels[state]} hideText />
               ))}

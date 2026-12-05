@@ -43,6 +43,11 @@ export const LISTEN_TIMEOUT = 30_000;
 /** Some browsers never fire `onend`: never leave the person waiting. */
 export const speechTimeout = (text: string) => Math.max(4000, text.length * 95);
 
+/*
+  SpeechRecognition is not in TypeScript's DOM types and is prefixed in some browsers, so the
+  browser objects are read as untyped values here, and only here. Everything else uses SpeechPort.
+*/
+/* eslint-disable @typescript-eslint/no-explicit-any */
 type Root = Record<string, any>;
 
 /** The real implementation, over SpeechRecognition and speechSynthesis. */
@@ -56,6 +61,8 @@ export function createBrowserSpeech(root: Root = globalThis as Root): SpeechPort
 
     speak(text, onDone) {
       let done = false;
+      // Declared before `finish`/`release`, which may run before the timer exists.
+      // eslint-disable-next-line prefer-const
       let timer: ReturnType<typeof setTimeout> | undefined;
       const finish = () => {
         if (done) return;
@@ -114,6 +121,8 @@ export function createBrowserSpeech(root: Root = globalThis as Root): SpeechPort
       let heard = "";
       let error: ListenError | null = null;
       let over = false;
+      // Declared before `finish`/`release`, which may run before the timer exists.
+      // eslint-disable-next-line prefer-const
       let timer: ReturnType<typeof setTimeout> | undefined;
       const release = () => {
         over = true;

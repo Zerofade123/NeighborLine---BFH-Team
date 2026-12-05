@@ -102,7 +102,7 @@
 }
 
 .separator {
-  height: 1px;
+  height: var(--hairline);
   margin: var(--space-1) 0;
   background: var(--color-border);
 }

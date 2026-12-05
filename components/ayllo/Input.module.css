@@ -11,7 +11,7 @@
   min-height: var(--control-md);
   padding: 0 var(--space-2);
   background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
+  border: var(--hairline) solid var(--color-border-strong);
   border-radius: var(--radius);
   color: var(--color-ink);
   font-size: var(--text-16); /* 16 px prevents iOS from zooming on focus */
@@ -44,7 +44,7 @@
 
 .control[aria-invalid="true"] {
   border-color: var(--color-danger);
-  box-shadow: inset 0 0 0 1px var(--color-danger);
+  box-shadow: inset 0 0 0 var(--hairline) var(--color-danger);
 }
 
 .control[type="search"]::-webkit-search-cancel-button {

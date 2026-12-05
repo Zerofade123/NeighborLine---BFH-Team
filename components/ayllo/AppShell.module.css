@@ -117,7 +117,7 @@
 
 /* On a phone, a signed-in person navigates with the tab bar: the top bar keeps the logo and the account menu. */
 .navSignedIn,
-.giveButton {
+.end .giveButton {
   display: none;
 }
 
@@ -130,7 +130,7 @@
     display: block;
   }
 
-  .giveButton {
+  .end .giveButton {
     display: inline-flex;
   }
 
@@ -148,6 +148,8 @@
 .main {
   flex: 1;
   width: 100%;
+  /* Decorative overflow (orb halos, card lifts) never creates a sideways scroll. */
+  overflow-x: clip;
   padding-block: var(--space-4) var(--space-8);
   padding-inline: calc(var(--container-pad) + env(safe-area-inset-left)) calc(var(--container-pad) + env(safe-area-inset-right));
 }
@@ -258,7 +260,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
-  max-width: 560px;
+  max-width: var(--tabbar-max);
   height: var(--tabbar-height);
   margin-inline: auto;
 }

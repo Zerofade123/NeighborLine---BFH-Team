@@ -45,7 +45,7 @@
   gap: var(--space-2);
   padding: var(--space-2);
   border-radius: var(--radius);
-  border: 1px solid transparent;
+  border: var(--hairline) solid transparent;
 }
 
 .notice-info {
@@ -69,7 +69,7 @@
 }
 
 .noticeIcon {
-  margin-top: 2px;
+  margin-top: var(--stroke);
 }
 
 .notice-info .noticeIcon {

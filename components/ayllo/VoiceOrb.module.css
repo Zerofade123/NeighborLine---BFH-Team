@@ -87,7 +87,7 @@
 
 /* Idle: a slow breath */
 .idle .halo {
-  animation: breathe 3600ms ease-in-out infinite;
+  animation: breathe var(--loop-breath) ease-in-out infinite;
 }
 
 @keyframes breathe {
@@ -108,11 +108,11 @@
 .listening .halo,
 .listening .halo2 {
   background: var(--orb-halo-accent);
-  animation: ripple 1600ms var(--ease-out) infinite;
+  animation: ripple var(--loop-slow) var(--ease-out) infinite;
 }
 
 .listening .halo2 {
-  animation-delay: 800ms;
+  animation-delay: calc(var(--loop-slow) / 2);
 }
 
 @keyframes ripple {
@@ -132,7 +132,7 @@
   inset: calc(var(--orb-size) * -0.05);
   background: var(--orb-thinking);
   transform: none;
-  animation: turn 1800ms linear infinite;
+  animation: turn var(--loop-slow) linear infinite;
 }
 
 .thinking .halo2 {
@@ -155,15 +155,15 @@
   height: calc(var(--orb-size) * 0.08);
   background: currentColor;
   border-radius: var(--radius-full);
-  animation: dot 1200ms ease-in-out infinite;
+  animation: dot var(--loop-base) ease-in-out infinite;
 }
 
 .dots span:nth-child(2) {
-  animation-delay: 150ms;
+  animation-delay: var(--stagger);
 }
 
 .dots span:nth-child(3) {
-  animation-delay: 300ms;
+  animation-delay: calc(var(--stagger) * 2);
 }
 
 @keyframes dot {
@@ -186,7 +186,7 @@
 }
 
 .speaking .halo {
-  animation: breathe 1200ms ease-in-out infinite;
+  animation: breathe var(--loop-base) ease-in-out infinite;
 }
 
 .bars {
@@ -202,23 +202,23 @@
   background: currentColor;
   border-radius: var(--radius-full);
   transform: scaleY(0.35);
-  animation: bar 900ms ease-in-out infinite;
+  animation: bar var(--loop-fast) ease-in-out infinite;
 }
 
 .bars span:nth-child(2) {
-  animation-delay: 120ms;
+  animation-delay: var(--stagger);
 }
 
 .bars span:nth-child(3) {
-  animation-delay: 240ms;
+  animation-delay: calc(var(--stagger) * 2);
 }
 
 .bars span:nth-child(4) {
-  animation-delay: 360ms;
+  animation-delay: calc(var(--stagger) * 3);
 }
 
 .bars span:nth-child(5) {
-  animation-delay: 480ms;
+  animation-delay: calc(var(--stagger) * 4);
 }
 
 @keyframes bar {

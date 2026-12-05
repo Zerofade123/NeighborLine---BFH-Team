@@ -115,13 +115,25 @@
   --radius-full: 999px; /* pills, avatars, buttons */
 
   /* Elevation: one soft level, always paired with the 1 px border */
-  --border: 1px solid var(--color-border);
+  --border: var(--hairline) solid var(--color-border);
   --shadow: 0 1px 2px rgb(19 35 27 / 0.05), 0 12px 32px rgb(19 35 27 / 0.08);
 
-  /* Motion */
+  /* Lines */
+  --hairline: 1px; /* borders and dividers */
+  --stroke: 2px; /* rails, spinners, selected outlines */
+  --stroke-thick: 3px; /* active tab underline, switch inset */
+
+  /* Motion: transitions */
   --duration-fast: 150ms;
   --duration-base: 200ms;
   --duration-slow: 250ms;
+  /* Motion: ambient loops (orb, skeleton, spinner). They stop under reduced motion. */
+  --loop-spin: 700ms;
+  --loop-fast: 900ms;
+  --loop-base: 1200ms;
+  --loop-slow: 1600ms;
+  --loop-breath: 3600ms;
+  --stagger: 120ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --lift: -2px; /* card hover lift */
 
@@ -143,6 +155,9 @@
 
   /* Layout */
   --container-max: 1200px;
+  --container-narrow: 720px; /* forms and detail pages */
+  --tabbar-max: 560px;
+  --shell-bottom: 0px; /* height of what is fixed at the bottom of the screen; see base.css */
   --container-pad: var(--space-2);
   --nav-height: 64px;
   --tabbar-height: 64px;

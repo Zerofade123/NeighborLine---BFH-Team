@@ -63,7 +63,7 @@ export function ItemCard({ item, href, featured = false, priority = false, headi
   return (
     <article className={cx(styles.card, featured && styles.featured, className)}>
       <div className={styles.photo}>
-        <Photo src={item.photos[0]} alt="" ratio="4/5" priority={priority} fallbackIcon={categoryIcon(item.category)} />
+        <Photo src={item.photos[0]} alt="" ratio="4/5" priority={priority} fallbackIcon={categoryIcon(item.category)} className={styles.fill} />
         {item.sample || reserved ? (
           <span className={styles.badges}>
             {item.sample ? <Badge tone="example">Example</Badge> : null}

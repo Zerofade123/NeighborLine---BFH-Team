@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Illustration of a charcoal winter coat on a hanger">
+  <rect width="800" height="1000" fill="#efebde"/>
+  <rect y="880" width="800" height="120" fill="#e0dccd"/>
+  <!-- rail and hanger -->
+  <rect x="0" y="120" width="800" height="14" fill="#78837b"/>
+  <path d="M400 134 v40" stroke="#78837b" stroke-width="10" stroke-linecap="round"/>
+  <path d="M250 262 L400 180 L550 262" fill="none" stroke="#b78645" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sleeves -->
+  <path d="M262 250 C200 290 170 400 150 690 L236 704 C250 520 268 430 300 380z" fill="#33423a"/>
+  <path d="M538 250 C600 290 630 400 650 690 L564 704 C550 520 532 430 500 380z" fill="#33423a"/>
+  <!-- body -->
+  <path d="M262 250 L340 214 L400 300 L460 214 L538 250 C560 420 572 640 580 850 L220 850 C228 640 240 420 262 250z" fill="#3f5047"/>
+  <!-- lapels -->
+  <path d="M340 214 L400 300 L352 420 L300 270z" fill="#4b5a51"/>
+  <path d="M460 214 L400 300 L448 420 L500 270z" fill="#4b5a51"/>
+  <!-- front line and buttons -->
+  <path d="M400 300 L400 850" stroke="#2b3a32" stroke-width="5"/>
+  <g fill="#ffc247">
+    <circle cx="428" cy="470" r="13"/>
+    <circle cx="428" cy="570" r="13"/>
+    <circle cx="428" cy="670" r="13"/>
+  </g>
+  <!-- pockets -->
+  <rect x="262" y="640" width="96" height="14" rx="7" fill="#2b3a32"/>
+  <rect x="470" y="640" width="78" height="14" rx="7" fill="#2b3a32"/>
+  <!-- size tag -->
+  <g transform="rotate(8 590 330)">
+    <path d="M540 262 L590 300" stroke="#78837b" stroke-width="4"/>
+    <rect x="566" y="296" width="80" height="104" rx="8" fill="#ffffff" stroke="#cdbf9f" stroke-width="3"/>
+    <text x="606" y="364" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="46" font-weight="700" fill="#13231b">M</text>
+  </g>
+</svg>

@@ -2,7 +2,7 @@
   display: block;
   width: 100%;
   background: var(--color-sunken);
-  animation: pulse 1400ms ease-in-out infinite;
+  animation: pulse var(--loop-slow) ease-in-out infinite;
 }
 
 @keyframes pulse {

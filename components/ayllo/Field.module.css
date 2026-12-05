@@ -47,5 +47,5 @@
 }
 
 .error svg {
-  margin-top: 1px;
+  margin-top: var(--hairline);
 }
