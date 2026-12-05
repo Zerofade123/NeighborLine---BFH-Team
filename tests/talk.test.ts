@@ -93,6 +93,7 @@ test("categories are guessed from the words and the publish payload has no editi
 });
 
 test("test data never reaches a list, real items always do", () => {
+  assert.deepEqual(hideTestData([{id:'example-chair',title:'A chair'},{id:'sample-post',sample:true,title:'A book'},{id:'real-post',title:'A chair'}]),[{id:'real-post',title:'A chair'}]);
   for (const title of ["QA chair — local only", "QA match 123", "test listing for ownership and status checks.", "Four-photo upload boundary", "Local only desk"]) assert.ok(isTestData({ title }), title);
   for (const title of ["Grey reading chair", "Looking for a phone", "Test prep books for the SAT", "Aqua blue vase", "Quality desk lamp"]) assert.ok(!isTestData({ title }), title);
   assert.ok(isTestData({ title: "Grey chair", area: "QA neighborhood" }));
@@ -302,7 +303,7 @@ test("live AI keeps history, refuses banned items, and offers guided questions o
   await tick();
   const state = engine.getState();
   assert.equal(state.mode, "ai", "a provider failure must never silently replace live AI with a script");
-  assert.ok(state.captions.some((c) => c.speaker === "note" && c.text.includes("allowance was reached")));
+  assert.match(state.aiError!, /allowance was reached/);
   assert.equal(state.fields.details, "", "a failed answer is not pretended to be understood");
   assert.ok(state.aiError);
   assert.equal(speech.listening(), false, "wait for an explicit choice after AI fails");

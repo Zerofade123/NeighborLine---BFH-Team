@@ -1,8 +1,7 @@
 "use client";
 
-import { MatchCard } from "@/components/ayllo/MatchCard";
+import { Icon } from "@/components/ayllo/Icon";
 import { VoiceOrb } from "@/components/ayllo/VoiceOrb";
-import { exampleDemo } from "@/lib/client/examples";
 
 import styles from "./landing.module.css";
 import { usePauseOffscreen } from "./motion";
@@ -42,7 +41,8 @@ export function HowItWorks() {
           <li className={styles.step}>
             <div className={styles.scene} aria-hidden="true" inert>
               <div className={styles.matchScene}>
-                <MatchCard match={exampleDemo.match} href="/board" distance={exampleDemo.distance} headingLevel={4} />
+                <p className={styles.typed}><Icon name="sparkle" /> Your request + a neighbor’s offer</p>
+                <p className={styles.text}>Item · details · neighborhood</p>
               </div>
             </div>
             <span className={styles.stepNumber}>2</span>

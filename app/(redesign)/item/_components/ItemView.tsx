@@ -12,7 +12,6 @@ import { PhotoGallery } from "@/components/ayllo/PhotoGallery";
 import { Skeleton, SkeletonGroup } from "@/components/ayllo/Skeleton";
 import { StatusLine, statusProps } from "@/components/ayllo/StatusLine";
 import { categoryIcon } from "@/lib/client/categories";
-import { findExample } from "@/lib/client/examples";
 import { giverLine, relativeTime } from "@/lib/client/format";
 import { useListings, useMatches, useMine, useSession } from "@/lib/client/hooks";
 import { statusForPublicListing, statusForRequest } from "@/lib/client/status";
@@ -25,7 +24,7 @@ import { requestFor } from "./requestFor";
 import { SafetyMenu } from "./SafetyMenu";
 import styles from "./ItemView.module.css";
 
-/** /item/[id]: a public page. The board first, then the examples, then the person's own items and matches. */
+/** /item/[id]: published listings, the person's own items and matches. */
 export function ItemView({ id }: { id: string }) {
   const { user, signedIn } = useSession();
   const listings = useListings();
@@ -34,7 +33,6 @@ export function ItemView({ id }: { id: string }) {
 
   const item: Listing | undefined =
     listings.data?.find((entry) => entry.id === id) ??
-    findExample(id) ??
     mine.data?.listings.find((entry) => entry.id === id) ??
     matches.find((match) => match.item.id === id)?.item;
 

@@ -16,6 +16,13 @@ export async function voiceWebhook(request:Request,db:Db|undefined,env:VoiceEnvi
  const service=new VoiceService(db,env,provider);
  const job=await service.bindCallback(message.call);
  if(!job)return json({error:"Unknown call."},404);
+ // A cancellation while ringing may precede a late provider connection.
+ // Recheck at connection time so that answering cannot revive an opted-out call.
+ if(message.type==="status-update"&&message.status==="in-progress"&&!(await service.eligible(job))&&!(await service.eligible(job,true))){
+  await service.stop(job);
+  await service.finish(job.id,"cancelled","no_longer_eligible");
+  return json({ok:true});
+ }
  if(message.type==="transfer-destination-request")return json({error:"Ayllo only allows transfers initiated by its verified decision handler."});
  if(message.type==="tool-calls"){
   const tools=Array.isArray(message.toolCallList)?message.toolCallList:message.toolWithToolCallList?.map((x:any)=>x.toolCall)||[];
@@ -33,8 +40,8 @@ export async function voiceWebhook(request:Request,db:Db|undefined,env:VoiceEnvi
   return json({results});
  }
  if(message.type==="status-update"){
-  if(message.status==="ringing")await db.prepare("UPDATE call_jobs SET status='ringing',updated_at=? WHERE id=? AND status IN ('starting','calling')").bind(Date.now(),job.id).run();
-  if(message.status==="in-progress")await db.prepare("UPDATE call_jobs SET status='calling',updated_at=? WHERE id=? AND status IN ('starting','ringing')").bind(Date.now(),job.id).run();
+  if(message.status==="ringing")await db.prepare("UPDATE call_jobs SET status='ringing',updated_at=? WHERE id=? AND status IN ('starting','calling') AND outcome IS DISTINCT FROM 'call_in_progress'").bind(Date.now(),job.id).run();
+  if(message.status==="in-progress")await db.prepare("UPDATE call_jobs SET status='calling',outcome='call_in_progress',updated_at=? WHERE id=? AND status IN ('starting','ringing','calling')").bind(Date.now(),job.id).run();
   if(message.status==="ended")await service.ended(job.id,String(message.endedReason||message.call?.endedReason||""));
  }else if(message.type==="end-of-call-report")await service.ended(job.id,String(message.endedReason||message.call?.endedReason||""));
  return json({ok:true});

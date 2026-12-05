@@ -2,7 +2,7 @@ import {areBlocked} from "../community/service.ts";
 
 import { HOLD_MS, MAX_CALL_ATTEMPTS, allowedNumber, voiceConfig, type VoiceEnvironment } from "./config.ts";
 import { firstName, normalizePhone, seal, unseal } from "./privacy.ts";
-import { rankedMatches, type MatchItem, type MatchNeed } from "./matching.ts";
+import { rankedMatches, scoreMatch, type MatchItem, type MatchNeed } from "./matching.ts";
 import { ProviderError, VapiProvider, type VoiceProvider } from "./provider.ts";
 import type { Db } from "../platform/db.ts";
 
@@ -25,7 +25,7 @@ export class VoiceService {
   ]);
   if(!item||!need||!giver||!recipient||item.owner_id!==job.giver_id||need.user_id!==job.recipient_id||!item.call_opt_in||!need.call_opt_in||!giver.giver_consent||!recipient.recipient_consent||giver.paused||recipient.paused||!giver.verified_at||!recipient.verified_at||!giver.phone_cipher||!recipient.phone_cipher)return null;
   if(reserved){if(item.status!=="reserved"||need.status!=="reserved"||item.recipient_id!==need.user_id||item.recipient_need_id!==need.id||need.reserved_listing_id!==item.id)return null}
-  else if(item.status!=="available"||need.status!=="open")return null;
+  else if(item.status!=="available"||need.status!=="open"||!scoreMatch(item as MatchItem,need as MatchNeed))return null;
   try{
    const recipientNumber=normalizePhone(await unseal(recipient.phone_cipher,this.env.PHONE_ENCRYPTION_KEY!));
    const giverNumber=normalizePhone(await unseal(giver.phone_cipher,this.env.PHONE_ENCRYPTION_KEY!));
@@ -74,8 +74,9 @@ export class VoiceService {
  }
  async claim(id:string){
   const now=Date.now();
-  const results=await this.db.batch([this.db.prepare("SELECT pg_advisory_xact_lock(?)").bind(CLAIM_LOCK),this.db.prepare("UPDATE call_jobs SET status='starting',attempts=attempts+1,hold_until=?,updated_at=? WHERE id=? AND status='queued' AND attempts<? AND EXISTS(SELECT 1 FROM listings l WHERE l.id=call_jobs.listing_id AND l.owner_id=call_jobs.giver_id AND l.status='available' AND l.call_opt_in=1) AND EXISTS(SELECT 1 FROM needs n WHERE n.id=call_jobs.need_id AND n.user_id=call_jobs.recipient_id AND n.status='open' AND n.call_opt_in=1) AND NOT EXISTS(SELECT 1 FROM requests r WHERE r.listing_id=call_jobs.listing_id AND r.need_id=call_jobs.need_id AND r.requester_id=call_jobs.recipient_id AND r.withdrawn=1) AND EXISTS(SELECT 1 FROM phone_profiles p WHERE p.user_id=call_jobs.recipient_id AND (p.last_called_at IS NULL OR p.last_called_at<?)) AND (SELECT count(*) FROM call_jobs recent WHERE recent.recipient_id=call_jobs.recipient_id AND recent.attempts>0 AND recent.updated_at>?)<5 AND NOT EXISTS(SELECT 1 FROM call_jobs other WHERE other.id<>call_jobs.id AND other.status IN ('starting','calling','ringing') AND other.hold_until>? AND (other.listing_id=call_jobs.listing_id OR other.need_id=call_jobs.need_id OR other.recipient_id=call_jobs.recipient_id OR other.giver_id=call_jobs.giver_id))")
-   .bind(now+HOLD_MS,now,id,MAX_CALL_ATTEMPTS,now-15*60000,now-86400000,now)]);
+  const results=await this.db.batch([this.db.prepare("SELECT pg_advisory_xact_lock(?)").bind(CLAIM_LOCK),this.db.prepare("UPDATE call_jobs SET status='starting',attempts=attempts+1,hold_until=?,updated_at=? WHERE id=? AND status='queued' AND attempts<? AND EXISTS(SELECT 1 FROM listings l WHERE l.id=call_jobs.listing_id AND l.owner_id=call_jobs.giver_id AND l.status='available' AND l.call_opt_in=1) AND EXISTS(SELECT 1 FROM needs n WHERE n.id=call_jobs.need_id AND n.user_id=call_jobs.recipient_id AND n.status='open' AND n.call_opt_in=1) AND NOT EXISTS(SELECT 1 FROM requests r WHERE r.listing_id=call_jobs.listing_id AND r.need_id=call_jobs.need_id AND r.requester_id=call_jobs.recipient_id AND r.withdrawn=1) AND EXISTS(SELECT 1 FROM phone_profiles p WHERE p.user_id=call_jobs.recipient_id AND (p.last_called_at IS NULL OR p.last_called_at<?)) AND (SELECT count(*) FROM call_attempts recent WHERE recent.recipient_id=call_jobs.recipient_id AND recent.created_at>?)<5 AND NOT EXISTS(SELECT 1 FROM call_jobs other WHERE other.id<>call_jobs.id AND ((other.status IN ('starting','calling','ringing') AND other.hold_until>?) OR (other.status IN ('accepted','transferring','pickup_pending') AND other.ended_at IS NULL AND COALESCE(other.transfer_started_at,other.updated_at)>?)) AND (other.listing_id=call_jobs.listing_id OR other.need_id=call_jobs.need_id OR other.recipient_id IN (call_jobs.recipient_id,call_jobs.giver_id) OR other.giver_id IN (call_jobs.recipient_id,call_jobs.giver_id)))")
+   .bind(now+HOLD_MS,now,id,MAX_CALL_ATTEMPTS,now-15*60000,now-86400000,now,now-HOLD_MS),
+   this.db.prepare("INSERT INTO call_attempts(job_id,attempt,recipient_id,created_at) SELECT id,attempts,recipient_id,? FROM call_jobs WHERE id=? AND status='starting' AND updated_at=? ON CONFLICT DO NOTHING").bind(now,id,now)]);
   return !!results[1].meta.changes;
  }
  async dispatch(limit=3){
@@ -95,7 +96,7 @@ export class VoiceService {
    const current=await this.eligible(claimed);
    if(!current){await this.finish(claimed.id,"cancelled","consent_or_availability_changed");continue}
    try{
-    const call=await this.provider.createCall({jobId:claimed.id,recipientNumber:current.recipientNumber,firstName:current.recipient.first_name,itemTitle:current.item.title,description:current.item.description,area:current.item.area});
+   const call=await this.provider.createCall({jobId:claimed.id,attempt:claimed.attempts,recipientNumber:current.recipientNumber,firstName:current.recipient.first_name,itemTitle:current.item.title,description:current.item.description,area:current.item.area});
     const saved=await this.db.prepare("UPDATE call_jobs SET provider_call_id=COALESCE(provider_call_id,?),status=CASE WHEN status='starting' THEN 'calling' ELSE status END,updated_at=? WHERE id=? AND (provider_call_id IS NULL OR provider_call_id=?)").bind(call.id,Date.now(),claimed.id,call.id).run();
     if(!saved.meta.changes){await this.provider.stop(call.id);continue}
     const after=(await this.job(claimed.id))!;
@@ -115,7 +116,7 @@ export class VoiceService {
   const id=call.metadata?.aylloJobId;
   if(typeof id!=="string")return null;
   job=await this.job(id);
-  if(!job||job.provider_call_id||job.status!=="starting"||call.assistantId!==this.env.VAPI_ASSISTANT_ID||call.phoneNumberId!==this.env.VAPI_PHONE_NUMBER_ID)return null;
+  if(!job||job.provider_call_id||job.status!=="starting"||call.metadata?.aylloAttempt!==job.attempts||call.assistantId!==this.env.VAPI_ASSISTANT_ID||call.phoneNumberId!==this.env.VAPI_PHONE_NUMBER_ID)return null;
   const match=await this.eligible(job);
   if(!match||call.customer?.number!==match.recipientNumber)return null;
   await this.db.prepare("UPDATE call_jobs SET provider_call_id=? WHERE id=? AND provider_call_id IS NULL AND status='starting'").bind(call.id,id).run();
@@ -163,9 +164,21 @@ export class VoiceService {
    }
   }
   if(decision!=="no"&&decision!=="pause")return {status:"clarify",message:"Please ask for a clear yes or no."};
+  if(decision==="pause"&&["accepted","transferring"].includes(job.status)&&!job.ended_at){
+   const now=Date.now();
+   const paused=await this.db.batch([
+    this.db.prepare("UPDATE phone_profiles SET paused=1,updated_at=? WHERE user_id=? AND EXISTS(SELECT 1 FROM call_jobs WHERE id=? AND status IN ('accepted','transferring') AND ended_at IS NULL)").bind(now,job.recipient_id,job.id),
+    this.db.prepare("UPDATE call_jobs SET status='pickup_pending',outcome='calls_paused',ended_at=?,updated_at=? WHERE id=? AND status IN ('accepted','transferring') AND ended_at IS NULL").bind(now,now,id)
+   ]);
+   if(paused[1].meta.changes)await this.stop(job);
+   return {status:"pickup_pending",message:"Automated calls are paused. The reservation remains available in My activity; pickup is not confirmed."};
+  }
+  const negative=/^(?:no(?: thanks| thank you)?|nope|not (?:now|interested)|i(?: am|'m) not interested|i (?:don[’']t|do not) (?:want|need) (?:it|that)|not this (?:one|item))[.! ,]*$/i.test(reply.trim());
+  if(decision==="no"&&(!confirmed||!negative))return {status:"clarify",message:"A clear no from the recipient is required. Please clarify instead of recording a decline."};
   if(!["starting","calling","ringing"].includes(job.status))return {status:job.status,message:"This decision has already been processed."};
   const result=await this.db.prepare("UPDATE call_jobs SET status='declined',decision=?,outcome=?,hold_until=NULL,ended_at=?,updated_at=? WHERE id=? AND status IN ('starting','calling','ringing')").bind(decision,decision==="pause"?"calls_paused":"recipient_declined",Date.now(),Date.now(),id).run();
   if(result.meta.changes&&decision==="pause")await this.db.prepare("UPDATE phone_profiles SET paused=1,updated_at=? WHERE user_id=?").bind(Date.now(),job.recipient_id).run();
+  if(result.meta.changes)await this.stop(job);
   return {status:"declined",message:decision==="pause"?"Automated calls are paused. Thank the recipient and end the call.":"This item was declined. The need stays open for a different item. Thank the recipient and end the call."};
  }
  async ended(id:string,reason:string){
@@ -178,6 +191,8 @@ export class VoiceService {
   const job=await this.job(id);
   if(!job||![job.giver_id,job.recipient_id].includes(userId))throw new Error("Only participants can retry this introduction.");
   if(!["failed","no_answer"].includes(job.status)||job.outcome==="provider_result_unknown"||job.attempts>=MAX_CALL_ATTEMPTS||!(await this.eligible(job)))throw new Error("This introduction cannot be retried. Check the listing, need, and call settings.");
+  const recipient=await this.profile(job.recipient_id);
+  if(recipient?.last_called_at&&recipient.last_called_at>Date.now()-15*60000)throw new Error("Please wait 15 minutes between call attempts, then choose Try again. Your need remains open.");
   const result=await this.db.prepare("UPDATE call_jobs SET status='queued',provider_call_id=NULL,decision=NULL,outcome=NULL,hold_until=NULL,transfer_started_at=NULL,ended_at=NULL,updated_at=? WHERE id=? AND status IN ('failed','no_answer') AND attempts<?").bind(Date.now(),id,MAX_CALL_ATTEMPTS).run();
   if(!result.meta.changes)throw new Error("This introduction has already changed.");
  }

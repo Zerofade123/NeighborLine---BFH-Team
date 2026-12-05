@@ -3,6 +3,7 @@
 
 /** Environment variables read by the AI layer. All optional: without a key, AI is off. */
 export type AiEnvironment = {
+  AYLLO_CONVERSATION_DAILY_LIMIT?: string;
   /** "false" turns every AI feature off, whatever keys are present. */
   AI_ENABLED?: string;
   /** "anthropic" or "openai". Unset: the first provider whose key is present, Anthropic first. */

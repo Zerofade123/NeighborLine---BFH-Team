@@ -22,6 +22,8 @@ export function looksLikeTestText(text: unknown): boolean {
 }
 
 type Labelled = {
+  id?: unknown;
+  sample?: unknown;
   title?: unknown;
   description?: unknown;
   name?: unknown;
@@ -36,6 +38,7 @@ type Labelled = {
 export function isTestData(record: unknown): boolean {
   if (!record || typeof record !== "object") return false;
   const value = record as Labelled;
+  if (value.sample === true || (typeof value.id === "string" && value.id.startsWith("example-"))) return true;
   if (
     looksLikeTestText(value.title) ||
     looksLikeTestText(value.description) ||

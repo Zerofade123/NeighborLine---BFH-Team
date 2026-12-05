@@ -21,7 +21,9 @@ One atomic database claim gives a call job a four-minute hold. Competing call jo
 
 An explicit, clearly affirmative recipient response is required before reserving both the item and need in one database transaction. The backend chooses the giver's verified number; the model cannot supply arbitrary destinations. Withdrawn or fulfilled needs, revoked consent, expired holds and repeated callbacks cannot create another reservation or transfer.
 
-Declining applies to that item/need pair; it does not close the need. The next eligible recipient is considered for the item. There is a 15-minute recipient cooldown and a maximum of five recent introduction jobs per day. Failed/no-answer jobs may receive one explicit participant-requested retry, up to two call attempts total. An uncertain outbound API result is never automatically retried because the provider may already have accepted the first call.
+Declining applies to that item/need pair; it does not close the need. Both yes and no require the recipient's actual confirmed reply; ambiguity triggers clarification. The server ends a declined/paused call. The next eligible recipient is considered for the item. There is a 15-minute recipient cooldown and a maximum of five outbound attempts in a rolling 24-hour period, counted in the immutable `call_attempts` ledger. Retries count as attempts. Failed/no-answer jobs may receive one explicit participant-requested retry, up to two call attempts total; an early retry returns a clear cooldown message instead of silently queuing an immediate call. An uncertain outbound API result is never automatically retried because the provider may already have accepted the first call.
+
+Calls use the same item/type relevance checks as in-app matching, with conservative same-category and same-neighborhood requirements. Relevance is checked again before acceptance, so editing the need can invalidate an old call. Participant locks include active transfers in either role. Each outbound attempt carries `metadata.aylloAttempt`; a delayed callback from an older attempt cannot bind to a newer retry. A late connection after consent revocation is stopped. Call control requires the provider call to remain in progress. Pausing an accepted introduction ends calling while preserving the reservation for manual pickup planning.
 
 Call completion or a successful transfer-control response is NOT proof the giver answered or that pickup happened. The state remains pickup pending until the existing handoff flow confirms given. Existing private pickup plans remain available. Call transfer failures do not silently release an accepted reservation.
 
@@ -76,7 +78,9 @@ The voice tests use fake telephony/verification providers and an isolated in-mem
 
 Verify both agreed phones, opt both accounts into calls, enable the giver's specific item and the recipient's specific need, and switch on test-mode calling. Test clear yes, no, uncertain replies, no answer, giver unavailable, opt-out during ringing, a need fulfilled elsewhere, callback replay, and two competing matches. Confirm the call reaches only the giver's stored verified number and that closing a need blocks a late transfer.
 
-A real provider account, outbound number and credentials are required. These have not been supplied, so no end-to-end telephone delivery has been verified.
+A saved Vapi assistant and provider credentials are configured. The server decision instructions were updated with `scripts/update-voice-contract.mjs`; this script changes instructions only and never places calls or enables calling. End-to-end telephone delivery and carrier behavior still require the agreed real-device tests above. Code regression tests use fake providers.
+
+Before deploying the updated calling code, apply `supabase/migrations/20261205010000_call_attempts.sql` to the production Postgres database. The migration is additive, retains conservative attempt history for legacy jobs, enables row-level security and grants no public Data API access. Local PGlite applies it automatically.
 
 ## Primary references
 

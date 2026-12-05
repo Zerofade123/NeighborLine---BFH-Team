@@ -1,7 +1,7 @@
 
 import type { VoiceEnvironment } from "./config.ts";
 import { voiceConfig } from "./config.ts";
-export type CallInput={jobId:string;recipientNumber:string;firstName:string;itemTitle:string;description:string;area:string};
+export type CallInput={jobId:string;attempt:number;recipientNumber:string;firstName:string;itemTitle:string;description:string;area:string};
 export type CreatedCall={id:string;controlUrl?:string};
 export interface VoiceProvider {
  createCall(input:CallInput):Promise<CreatedCall>;
@@ -32,7 +32,7 @@ export class VapiProvider implements VoiceProvider {
   const call=await this.request("/call",{
    assistantId:this.env.VAPI_ASSISTANT_ID,phoneNumberId:this.env.VAPI_PHONE_NUMBER_ID,
    customer:{number:input.recipientNumber,name:input.firstName},
-   metadata:{aylloJobId:input.jobId},
+   metadata:{aylloJobId:input.jobId,aylloAttempt:input.attempt},
    assistantOverrides:{variableValues:{firstName:input.firstName,itemTitle:input.itemTitle,itemDescription:input.description.slice(0,500),neighborhood:input.area}}
   });
   if(typeof call.id!=="string")throw new ProviderError(true);
@@ -41,7 +41,7 @@ export class VapiProvider implements VoiceProvider {
  async control(callId:string,body:unknown){
   // Fetch the control capability from the provider, not from user/tool arguments.
   const call=await this.request("/call/"+encodeURIComponent(callId));
-  if(call.id!==callId)throw new ProviderError();
+  if(call.id!==callId||call.status!=="in-progress")throw new ProviderError();
   const controlUrl=safeControlUrl(call.monitor?.controlUrl);
   let response:Response;try{response=await this.fetcher(controlUrl,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+this.env.VAPI_PUBLIC_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(7000),redirect:"manual"})}catch{throw new ProviderError(true)}
   if(!response.ok)throw new ProviderError(response.status>=500);

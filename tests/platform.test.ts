@@ -26,7 +26,7 @@ test("placeholders become $1..$n, except inside strings, identifiers, comments a
 test("the migration applies to PGlite, and rows come back as plain numbers and null-safe values", async () => {
   const db = await createTestDb();
   const tables = await db.prepare("SELECT tablename,rowsecurity FROM pg_tables WHERE schemaname='public' AND tablename NOT LIKE '\\_%' ORDER BY tablename").all<{ tablename: string; rowsecurity: boolean }>();
-  assert.deepEqual(tables.results.map(t => t.tablename), ["ai_usage", "call_jobs", "listings", "need_matches", "needs", "phone_profiles", "photo_blobs", "pledges", "profiles", "reports", "requests", "user_blocks"]);
+  assert.deepEqual(tables.results.map(t => t.tablename), ["ai_usage", "call_attempts", "call_jobs", "listings", "need_matches", "needs", "phone_profiles", "photo_blobs", "pledges", "profiles", "reports", "requests", "user_blocks"]);
   assert.ok(tables.results.every(t => t.rowsecurity === true), "Row level security is on for every table");
   const policies = await db.prepare("SELECT count(*) AS count FROM pg_policies WHERE schemaname='public'").first<{ count: number }>();
   assert.strictEqual(policies!.count, 0, "count(*) is a JS number, and there is no policy");
@@ -94,7 +94,7 @@ test("a batch that loses a deadlock is replayed; other errors are not", async ()
 test("the daily AI allowance statement stops at ten in Postgres", async () => {
   // The statement is read from the source so this test always checks what the app really runs.
   const source = readFileSync("lib/community/api.ts", "utf8");
-  const statement = /"(INSERT INTO ai_usage[^"]+)"/.exec(source)?.[1];
+  const statement = [...source.matchAll(/"(INSERT INTO ai_usage[^"]+)"/g)].map(match=>match[1]).find(sql=>sql.includes('count<10'));
   assert.ok(statement, "The allowance statement was found in lib/community/api.ts");
   const db = await createTestDb(), changes: number[] = [];
   for (let n = 0; n < 12; n++) changes.push((await db.prepare(statement!).bind("u:1", "u", 1).run()).meta.changes);

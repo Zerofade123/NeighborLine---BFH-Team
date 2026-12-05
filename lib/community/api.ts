@@ -52,9 +52,12 @@ export async function communityApi(request:Request,parts:string[],userId:string,
         if(prohibitedItem(kept.item))kept.item='',kept.details='';
         return json({available:true,refused:true,turn:{question:prohibitedMessage,ready:false,fields:kept},message:"This item can't be requested on Ayllo."});
       }
-      const day=Math.floor(Date.now()/86400000),id=userId+":"+day;
-      const quota=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=ai_usage.count+1 WHERE ai_usage.count<10").bind(id,userId,day).run();
-      if(!quota.meta.changes)return json({error:"The AI conversation allowance was reached. Your draft is safe; continue with the guided demo or type instead."},429);
+      const configuredLimit=Number(env.AYLLO_CONVERSATION_DAILY_LIMIT);
+      const dailyLimit=Number.isInteger(configuredLimit)&&configuredLimit>=1&&configuredLimit<=100?configuredLimit:30;
+      // Conversations have their own capped allowance, independent of photo tagging.
+      const day=Math.floor(Date.now()/86400000),id="conversation:"+userId+":"+day;
+      const quota=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=ai_usage.count+1 WHERE ai_usage.count<?").bind(id,userId,day,dailyLimit).run();
+      if(!quota.meta.changes)return json({error:"You’ve used today’s "+dailyLimit+" AI conversation replies. This allowance resets at 00:00 UTC. Your messages are still here; review and edit your request or choose guided questions."},429);
       const turn=await guideRequest(env,{answer,question,fields:Object.fromEntries(Object.keys(limits).map(k=>[k,fields[k].trim()])) as any,turn:data.turn,history:history.map((h:any)=>({q:h.q.trim(),a:h.a.trim()}))});
       return json({available:true,turn,message:turn?"Review what Ayllo understood before publishing.":"AI could not respond. Your answer is still here; try again, use the guided demo or switch to typing."});
     }

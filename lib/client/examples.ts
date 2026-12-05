@@ -1,5 +1,6 @@
 /*
-  Demo content shown to people when the real board is empty or still loading, and on the landing page.
+  Fictional fixtures for the development component gallery only. Never use them
+  as public board, match, item-detail or landing-listing fallbacks.
   Every record is flagged `sample: true` and must be rendered with the "Example" badge:
   these are illustrations, not real items or real people.
 

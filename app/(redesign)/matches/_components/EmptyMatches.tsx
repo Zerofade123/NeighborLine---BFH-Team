@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/ayllo/EmptyState";
 import { ItemCard } from "@/components/ayllo/ItemCard";
 import { StatusLine } from "@/components/ayllo/StatusLine";
 import { categoryIcon } from "@/lib/client/categories";
-import { exampleItems } from "@/lib/client/examples";
 import { needItem } from "@/lib/client/format";
 import { useListings, useMine, useSession } from "@/lib/client/hooks";
 import { statusForNeed } from "@/lib/client/status";
@@ -15,10 +14,9 @@ import type { Listing, Need } from "@/lib/client/types";
 import { Icon } from "@/components/ayllo/Icon";
 import styles from "./Inbox.module.css";
 
-/** A few board items close to the person: same category as a need first, then same area. Examples when the board is empty. */
+/** Real board items close to the person: same category as a need first, then same area. */
 function nearItems(listings: Listing[] | undefined, needs: Need[], area: string): Listing[] {
-  const offers = (listings ?? []).filter((listing) => listing.kind === "offer" && !listing.mine && listing.status === "available");
-  if (!offers.length) return exampleItems.slice(0, 4);
+  const offers = (listings ?? []).filter((listing) => listing.kind === "offer" && !listing.sample && !listing.mine && listing.status === "available");
   const categories = new Set(needs.map((need) => need.category));
   const rank = (listing: Listing) => (categories.has(listing.category) ? 0 : 2) + (area && listing.area.toLowerCase() === area.toLowerCase() ? 0 : 1);
   return [...offers].sort((a, b) => rank(a) - rank(b) || b.createdAt - a.createdAt).slice(0, 4);
@@ -32,7 +30,7 @@ export function EmptyMatches() {
   const needs = (mine.data?.needs ?? []).filter((need) => need.status === "open");
   const near = nearItems(listings.data, needs, user?.area ?? "");
 
-  const nearby = (
+  const nearby = near.length ? (
     <section className={styles.emptyBlock} aria-labelledby="near-title">
       <h3 id="near-title" className={styles.emptyTitle}>
         {needs.length ? "Close to what you asked for" : "On the board near you"}
@@ -45,7 +43,7 @@ export function EmptyMatches() {
         ))}
       </ul>
     </section>
-  );
+  ) : null;
 
   if (!needs.length) {
     return (

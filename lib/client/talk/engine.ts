@@ -425,7 +425,7 @@ export function createTalkEngine(options: TalkOptions): TalkEngine {
     stopVoice();
     set({ aiError: reason, canRetryAi: retryable });
     setPhase("idle", "Live AI paused · choose how to continue below");
-    caption("note", reason + " Nothing was added to your request. Choose how to continue below.");
+    caption("note", "Ayllo paused before adding this answer. Choose how to continue below.");
   }
 
   function useGuided(): void {

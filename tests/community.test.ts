@@ -134,20 +134,20 @@ test('live conversation stays off by default and validates facts before allowing
   let requests=0,captured:any;
   const fields={item:'a small desk',details:'Flexible on color',area:'',pickup:'',name:'Maya'};
   const input={answer:'A small desk',question:'What item do you need?',fields,turn:1};
-  const fetcher:any=async(_url:any,options:any)=>{requests++;captured=JSON.parse(options.body);return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({question:'Which neighborhood should we look in?',ready:false,fields})}]}]})};
+  const fetcher:any=async(_url:any,options:any)=>{requests++;captured=JSON.parse(options.body);return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({intent:'request',question:'Which neighborhood should we look in?',ready:false,fields})}]}]})};
   assert.equal(await guideRequest({},input,fetcher),null);assert.equal(requests,0);
   const env={AI_MATCHING_ENABLED:'true',OPENAI_API_KEY:'unit-test-not-real'};
   const response=await guideRequest(env,input,fetcher);assert.equal(response?.question,'Which neighborhood should we look in?');assert.equal(response?.ready,false);assert.equal(captured.store,false);assert.ok(!JSON.stringify(captured).includes('input_image'));
-  const fakeOutput=(value:any)=>(async()=>Response.json({output:[{content:[{type:'output_text',text:JSON.stringify(value)}]}]})) as any;
+  const fakeOutput=(value:any)=>(async()=>Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({intent:'request',...value})}]}]})) as any;
   assert.equal(await guideRequest(env,input,fakeOutput({question:'Ready',ready:true,fields})),null,'Missing neighborhood must block a summary');
   assert.equal(await guideRequest(env,input,fakeOutput({question:'Ready',ready:true,fields:{...fields,area:'Maplewood',item:'x'.repeat(91)}})),null);
   assert.equal((await guideRequest(env,input,fakeOutput({question:'Review your summary',ready:true,fields:{...fields,area:'Maplewood'}})))?.ready,true);
   assert.equal(await guideRequest(env,input,(async()=>{throw new Error('timeout')}) as any),null);
   const filled={item:'a small desk',details:'Narrow',area:'Maplewood',pickup:'Weekends',name:'Maya'};
-  assert.equal((await guideRequest(env,input,fakeOutput({question:'Any drawers?',ready:false,fields:filled})))?.ready,true,'A complete summary must stop the conversation');
+  assert.equal((await guideRequest(env,input,fakeOutput({question:'Any drawers?',ready:false,fields:filled})))?.ready,false,'A clarification must not be replaced by forced review');
   const requiredOnly={...filled,details:'',pickup:''};
   assert.equal((await guideRequest(env,input,fakeOutput({question:'Any size preference?',ready:false,fields:requiredOnly})))?.ready,false,'Early turns may still ask optional questions');
-  assert.equal((await guideRequest(env,{...input,turn:5},fakeOutput({question:'Any size preference?',ready:false,fields:requiredOnly})))?.ready,true,'Late turns finish once required facts exist');
+  assert.equal((await guideRequest(env,{...input,turn:5},fakeOutput({question:'Any size preference?',ready:false,fields:requiredOnly})))?.ready,false,'Turn count cannot override a clarification');
   const {db}=await fixture();const result=await api(db,'recipient','enrichment','POST',{action:'request-conversation',...input,consent:true});const body:any=await result.json();assert.equal(body.available,false);assert.equal(body.turn,null);
 });
 
@@ -181,7 +181,7 @@ test('weapons, tasers, drugs and similar items are refused, ordinary tools are n
 test('the conversation sends its history and keeps the profile neighborhood even if the model drops it',async()=>{
   let captured:any;const env={AI_MATCHING_ENABLED:'true',OPENAI_API_KEY:'unit-test-not-real'};
   const fields={item:'a chair',details:'',area:'Harlem',pickup:'',name:'Maya'};
-  const fetcher:any=async(_u:any,o:any)=>{captured=JSON.parse(o.body);return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({question:'Got it, a phone instead. Any model or size?',ready:false,fields:{...fields,item:'a phone',area:''}})}]}]})};
+  const fetcher:any=async(_u:any,o:any)=>{captured=JSON.parse(o.body);return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({intent:'request',question:'Got it, a phone instead. Any model or size?',ready:false,fields:{...fields,item:'a phone',area:''}})}]}]})};
   const history=[{q:'How can I help you today?',a:'A chair'}];
   const reply=await guideRequest(env,{answer:'phone',question:'Any color?',fields,turn:1,history},fetcher);
   assert.deepEqual(JSON.parse(captured.input).history,history);assert.ok(captured.instructions.includes('change their mind'));

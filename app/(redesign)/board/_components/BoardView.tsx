@@ -14,8 +14,7 @@ import { ItemCardSkeleton, SkeletonGroup } from "@/components/ayllo/Skeleton";
 import { TabPanel, Tabs } from "@/components/ayllo/Tabs";
 import { cx } from "@/components/ayllo/cx";
 import { categories, categoryLabel } from "@/lib/client/categories";
-import { exampleItems, exampleRequests } from "@/lib/client/examples";
-import { useListings, useSession } from "@/lib/client/hooks";
+import { useListings } from "@/lib/client/hooks";
 import type { Listing, ListingKind } from "@/lib/client/types";
 
 import styles from "../page.module.css";
@@ -65,11 +64,9 @@ function applyFilters(pool: Listing[], filters: Filters): Listing[] {
   return kept.sort((a, b) => (filters.sort === "az" ? a.title.localeCompare(b.title, "en", { sensitivity: "base" }) : b.createdAt - a.createdAt));
 }
 
-/** The real listings of one kind, or the examples of that kind when the board has none, so a demo is never empty. */
+/** Only published listings belong on the public board. Empty means empty. */
 function poolFor(listings: Listing[], kind: ListingKind): Listing[] {
-  const real = listings.filter((listing) => listing.kind === kind);
-  if (real.length) return real;
-  return kind === "offer" ? exampleItems : exampleRequests;
+  return listings.filter((listing) => listing.kind === kind && !listing.sample);
 }
 
 /** Same footprint as the loaded page: header, filters and a grid of 8 cards. */
@@ -98,7 +95,6 @@ export function BoardView() {
   const pathname = usePathname() ?? routes.board;
   const filters = readFilters(new URLSearchParams(params?.toString() ?? ""));
   const { data, loading, error, refresh } = useListings();
-  const { user } = useSession();
 
   // The search box answers at once; the URL follows a moment later so the board stays shareable.
   const [search, setSearch] = useState(filters.q);
@@ -274,12 +270,6 @@ export function BoardView() {
       </div>
 
       <TabPanel idBase={ID_BASE} id={live.tab} active className={styles.panel}>
-        {data && pool[0]?.sample ? (
-          <p className={styles.note}>
-            {live.tab === "items" ? "Examples of what neighbors give, until real items are posted." : "Examples of what neighbors ask for, until real requests are posted."}
-            {user ? null : " Sign in to post your own."}
-          </p>
-        ) : null}
         {body}
       </TabPanel>
     </>

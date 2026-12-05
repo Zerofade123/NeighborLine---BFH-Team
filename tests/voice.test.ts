@@ -133,9 +133,10 @@ test("forged and repeated webhook events cannot cause extra transfers",async()=>
 test("provider adapter keeps authenticated server configuration on the saved assistant",async()=>{
  const requests:{url:string;body:any}[]=[];
  const provider=new VapiProvider(env,(async(input:any,init:any)=>{requests.push({url:String(input),body:JSON.parse(init.body)});return Response.json({id:"provider-test",monitor:{controlUrl:"https://api.vapi.ai/call/provider-test/control"}})}) as typeof fetch);
- await provider.createCall({jobId:"job",recipientNumber:"+12125550102",firstName:"Maya",itemTitle:"Grey chair",description:"A chair",area:"Maplewood"});
+ await provider.createCall({jobId:"job",attempt:1,recipientNumber:"+12125550102",firstName:"Maya",itemTitle:"Grey chair",description:"A chair",area:"Maplewood"});
  assert.equal(requests[0].body.assistantId,env.VAPI_ASSISTANT_ID);assert.equal(requests[0].body.server,undefined);assert.equal(requests[0].body.assistantOverrides.server,undefined);
  assert.equal(requests[0].body.assistantOverrides.variableValues.firstName,"Maya");assert.equal(requests[0].body.customer.number,"+12125550102");
+ assert.equal(requests[0].body.metadata.aylloAttempt,1);
 });
 test("verification adapter uses the provider approval status, with no local bypass",async()=>{
  const seen:any[]=[];const verify=new TwilioVerify(env,(async(input:any,init:any)=>{seen.push({url:String(input),body:String(init.body)});return Response.json({status:seen.length===1?"pending":"approved"})}) as typeof fetch);
@@ -158,4 +159,95 @@ test("demo mode trusts only the team test numbers, only in test mode and only wi
  const ok=await call("+12125550102");const body:any=await ok.json();assert.equal(ok.status,200);assert.equal(body.verified,true);assert.equal(texts,0);
  const p=await local.prepare("SELECT * FROM phone_profiles WHERE user_id='judge'").first<any>();
  assert.ok(p.verified_at);assert.equal(p.paused,1,"Calls stay paused until the person enables them");assert.equal(await unseal(p.phone_cipher,key),"+12125550102");
+});
+
+test("stale callbacks from attempt one cannot bind to a new outbound attempt",async()=>{
+ const f=await started();
+ await f.service.ended(f.job.id,'customer-did-not-answer');
+ await f.local.prepare("UPDATE phone_profiles SET last_called_at=0 WHERE user_id='recipient'").run();
+ await f.service.retry(f.job.id,'recipient');
+ assert.equal(await f.service.claim(f.job.id),true);
+ const call={id:f.job.provider_call_id,metadata:{aylloJobId:f.job.id,aylloAttempt:1},assistantId:env.VAPI_ASSISTANT_ID,phoneNumberId:env.VAPI_PHONE_NUMBER_ID,customer:{number:'+12125550102'}};
+ assert.equal(await f.service.bindCallback(call),null);
+ assert.ok(await f.service.bindCallback({...call,id:'second-attempt-call',metadata:{...call.metadata,aylloAttempt:2}}));
+});
+
+test("an unconfirmed or contradictory no cannot decline a match; a confirmed no stops the call",async()=>{
+ const f=await started();
+ assert.equal((await f.service.decision(f.job.id,'no',false,'no')).status,'clarify');
+ assert.equal((await f.service.decision(f.job.id,'no',true,'yes actually')).status,'clarify');
+ assert.equal((await f.service.job(f.job.id))!.status,'calling');
+ assert.equal((await f.service.decision(f.job.id,'no',true,'no thanks')).status,'declined');
+ assert.deepEqual(f.provider.stops,[f.job.provider_call_id]);
+ assert.equal((await state(f)).need.status,'open');
+});
+
+test("editing a need into a different item invalidates an existing call before acceptance",async()=>{
+ const f=await started();
+ await f.local.prepare("UPDATE needs SET title='A laptop',category='electronics',description='For essays' WHERE id='need'").run();
+ assert.equal(await f.service.accept(f.job.id),false);
+ assert.equal(f.provider.transfers.length,0);
+ assert.equal((await state(f)).item.status,'available');
+});
+
+test("a transfer keeps the giver busy until the call actually ends",async()=>{
+ const f=await started(true);
+ await f.service.decision(f.job.id,'yes',true,'yes');
+ const now=Date.now();
+ await f.local.prepare("INSERT INTO listings(id,owner_id,name,title,description,category,kind,condition,area,pickup,photos,status,call_opt_in,created_at,updated_at) VALUES('chair-two','giver','Gina','Another study chair','A compact grey chair','furniture','offer','Good','Maplewood','Weekends','[]','available',1,?,?)").bind(now,now).run();
+ await f.service.dispatch(2);
+ assert.equal(f.provider.calls.length,1,'do not start a second introduction to a giver on a transferred call');
+ await f.service.ended(f.job.id,'assistant-forwarded-call');
+ await f.service.dispatch(2);
+ assert.equal(f.provider.calls.length,2);
+});
+
+test("pausing during a transfer ends calling but keeps the accepted reservation",async()=>{
+ const f=await started();
+ await f.service.decision(f.job.id,'yes',true,'yes');
+ assert.equal((await f.service.decision(f.job.id,'pause',true,'stop calling')).status,'pickup_pending');
+ assert.equal((await f.service.profile('recipient'))!.paused,1);
+ assert.equal((await state(f)).item.status,'reserved');
+ assert.equal(f.provider.stops.length,1);
+});
+
+test("the daily cap counts immutable attempts, including retries",async()=>{
+ const f=await fixture();
+ await f.service.queueMatches();
+ const job=(await f.local.prepare('SELECT * FROM call_jobs LIMIT 1').first<any>())!;
+ for(let attempt=1;attempt<=5;attempt++)await f.local.prepare('INSERT INTO call_attempts(job_id,attempt,recipient_id,created_at) VALUES(?,?,?,?)').bind(job.id,attempt,'recipient',Date.now()-1000).run();
+ assert.equal(await f.service.claim(job.id),false);
+ assert.equal(f.provider.calls.length,0);
+ await f.local.prepare('DELETE FROM call_attempts WHERE attempt=5').run();
+ // Existing records used attempts 1..4; use a fresh job to claim the fifth actual call.
+ await f.local.prepare('DELETE FROM call_attempts').run();
+ assert.equal(await f.service.claim(job.id),true);
+ const attempt=await f.local.prepare('SELECT * FROM call_attempts WHERE job_id=?').bind(job.id).first<any>();
+ assert.equal(attempt.attempt,1);
+ await f.local.prepare("UPDATE call_jobs SET updated_at=updated_at+100000 WHERE id=?").bind(job.id).run();
+ assert.equal((await f.local.prepare('SELECT created_at FROM call_attempts WHERE job_id=?').bind(job.id).first<any>()).created_at,attempt.created_at);
+});
+
+test("phone matches reject a laptop when the request is for a phone even if both are blue",()=>{
+ const item:any={id:'l',owner_id:'giver',title:'Blue laptop',description:'Blue electronics',category:'electronics',area:'Harlem',kind:'offer',status:'available',call_opt_in:1,created_at:1};
+ const need:any={id:'n',user_id:'recipient',title:'Blue phone',description:'Blue electronics',category:'electronics',area:'Harlem',status:'open',call_opt_in:1,created_at:1};
+ assert.equal(rankedMatches([item],[need]).length,0);
+});
+
+test("a late connection after opting out is stopped and cannot restart the job",async()=>{
+ const f=await started();
+ await f.local.prepare("UPDATE phone_profiles SET paused=1 WHERE user_id='recipient'").run();
+ await f.service.reconcile();
+ const before=f.provider.stops.length;
+ const request=new Request('https://ayllo.example/api/voice/webhook',{method:'POST',headers:{Authorization:'Bearer '+env.VAPI_WEBHOOK_SECRET,'Content-Type':'application/json'},body:JSON.stringify({message:{type:'status-update',status:'in-progress',call:{id:f.job.provider_call_id}}})});
+ assert.equal((await voiceWebhook(request,f.db,env,f.provider)).status,200);
+ assert.equal(f.provider.stops.length,before+1);
+ assert.equal((await f.service.job(f.job.id))!.status,'cancelled');
+});
+
+test("explicit retries report the cooldown instead of promising an immediate call",async()=>{
+ const f=await started();
+ await f.service.ended(f.job.id,'customer-did-not-answer');
+ await assert.rejects(f.service.retry(f.job.id,'recipient'),/15 minutes/);
+ assert.equal((await f.service.job(f.job.id))!.status,'no_answer');
 });

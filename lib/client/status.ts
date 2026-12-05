@@ -200,9 +200,9 @@ export function callInProgress(job: Pick<CallJob, "status">): boolean {
 /** "Ayllo is calling you about the grey chair". */
 export function callSentence(job: Pick<CallJob, "status" | "title" | "role">): string {
   const about = "the " + job.title.replace(/^(?:a|an|the)\s+/i, "").toLowerCase();
-  if (job.status === "queued") return "Ayllo will call you about " + about;
+  if (job.status === "queued") return job.role === "giver" ? "Ayllo will ask a matched neighbor about your item" : "Ayllo will call you about " + about;
   if (job.status === "transferring") return "Ayllo is connecting you with the " + (job.role === "giver" ? "neighbor" : "giver") + " about " + about;
-  if (callInProgress(job)) return "Ayllo is calling you about " + about;
+  if (callInProgress(job)) return job.role === "giver" ? "Ayllo is asking a matched neighbor about your item" : "Ayllo is calling you about " + about;
   return callLabels[job.status] ?? "Check your introduction";
 }
 
