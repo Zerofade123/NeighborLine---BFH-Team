@@ -32,7 +32,7 @@ assert call('matches/'+match['id'],recipient,{'action':'read'},'PATCH')[0]==200
 assert call('matches',recipient)[1]['unread']==0
 assert call('matches',recipient,{'action':'refresh'})[0]==200
 assert len(call('matches',recipient)[1]['matches'])==1,'Refresh duplicated an alert'
-assert call('listings',giver,dict(data,category='food'))[0]==400
+assert call('listings',giver,dict(data,category='weapons'))[0]==400
 assert call('enrichment',recipient,{'title':'chair','description':'grey chair'})[1]['available'] is False
 # Four photos near the exact processed-image cap fit below the overall body cap.
 large_bytes=photo_bytes+b'\x00'*max(0,974980-len(photo_bytes))

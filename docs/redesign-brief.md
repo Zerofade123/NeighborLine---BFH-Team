@@ -29,6 +29,19 @@ Ayllo is a free neighbor-to-neighbor giving app for NYC. It is a matching servic
 
 The core promise is "Ask once. Ayllo comes to you." Every screen should support that promise. Browsing the board is secondary.
 
+## CUNY focus (hackathon direction, applies to every screen)
+
+The hackathon is CUNY-based. Ayllo keeps the same matching system, but speaks first to CUNY students and their neighbors.
+
+- Lead with what students need most: free textbooks (course, title, edition), free food and groceries (sealed and unexpired only), laptops, calculators, winter coats, dorm and apartment basics.
+- Landing: eyebrow "For CUNY students and their neighbors". Headline stays "Ask once. Your neighbors do the rest." Subline: "Free textbooks, food and everyday things, shared between CUNY students and neighbors." Quick-ask chips under the voice button: "A textbook for my class", "Groceries this week", "A laptop", "A winter coat".
+- The landing demo uses a student example: caption "I need the Calculus textbook for MAT 201", match card "Fits because: textbook · Hunter College · same campus".
+- My area: "Your CUNY campus or neighborhood". The 19 CUNY campuses come first in suggestions (the server sends them in `places`; campus names are lowercase keys such as "bmcc", "hunter college": show them in title case, "BMCC" in capitals). Distances and "same campus" come from the server.
+- Board: categories "Textbooks & books" and "Food & groceries" first. Food cards and item pages show one plain line: "Sealed, unexpired food only. Check the label for allergens."
+- Safety strip: meet in a public campus space (library lobby, student center) or a public place nearby.
+- Demo items: textbooks with course and edition, a sealed pantry box, a graphing calculator, a laptop, a winter coat, a desk lamp, spread across CUNY campuses and nearby neighborhoods.
+- Never claim an official CUNY partnership or use CUNY logos. Say "for CUNY students", not "by CUNY".
+
 ## Information architecture
 
 - Signed out, `/`: short landing page. Hero, a live preview of a match, how it works (3 steps), safety strip, footer.

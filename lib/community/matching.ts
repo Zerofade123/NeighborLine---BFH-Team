@@ -1,5 +1,5 @@
 // These are relevance scores, not probabilities. Phones never affect relevance.
-import { milesBetween } from "./places.ts";
+import { cunyCampuses, milesBetween, placeKey } from "./places.ts";
 export type Attributes = {objectType:string;size:string;color:string;material:string;condition:string};
 export type MatchRecord = Record<string, any>;
 export const normalize = (value:string) => value.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N} ]/gu," ").replace(/\s+/g," ").trim();
@@ -14,7 +14,9 @@ const groups:Record<string,string[]> = {
   tablet:["tablet","tablets","ipad"], tv:["tv","tvs","television"], monitor:["monitor","monitors"],
   bike:["bike","bikes","bicycle","bicycles"], stroller:["stroller","strollers","pram"], crib:["crib","cribs","bassinet"],
   coat:["coat","coats","jacket","jackets"], shoes:["shoes","sneakers","boots"], backpack:["backpack","backpacks","schoolbag"],
-  microwave:["microwave","microwaves"], book:["book","books","textbook","textbooks"]
+  microwave:["microwave","microwaves"], book:["book","books","textbook","textbooks"],
+  food:["food","foods","groceries","grocery","pantry","rice","pasta","cereal","canned","snacks","beans","noodles","meals","oatmeal"],
+  calculator:["calculator","calculators"]
 };
 export const objectTypes = Object.keys(groups);
 export function validAttributes(value:any):Attributes|null {
@@ -41,7 +43,7 @@ export function relevance(item:MatchRecord,need:MatchRecord){
   if(!normalize(item.area||"")||!normalize(need.area||""))return null;
   const sameArea=normalize(item.area)===normalize(need.area),miles=sameArea?0:milesBetween(item.area,need.area),radius=Number(need.radius)||0;
   if(miles===null||(miles>=0.05&&miles>radius))return null;
-  const where=miles<0.05?"same neighborhood":"about "+Math.max(1,Math.round(miles))+" mi away, within "+radius+" mi";
+  const where=miles<0.05?(cunyCampuses.includes(placeKey(need.area))?"same campus":"same neighborhood"):"about "+Math.max(1,Math.round(miles))+" mi away, within "+radius+" mi";
   const offered={...inferred(item)},wanted={...inferred(need)};
   for(const [record,target] of [[item,offered],[need,wanted]] as const){const details=attributes(record);if(details)for(const key of Object.keys(details) as (keyof Attributes)[])if(details[key])target[key]=details[key]}
   // Never alert for a different known object, or a stated size conflict.

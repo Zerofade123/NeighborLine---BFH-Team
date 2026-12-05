@@ -12,7 +12,7 @@ import { prohibitedItem } from "../../../lib/community/prohibited";
 
 export const dynamic = "force-dynamic";
 type Listing = Record<string, any>;
-const categories = ["furniture","electronics","clothing","books","kitchen","kids","garden","other"];
+const categories = ["books","food","electronics","clothing","furniture","kitchen","kids","garden","other"];
 const json = (data:unknown,status=200) => Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const text = (v:unknown,max:number,min=1) => typeof v==="string" && v.trim().length>=min && v.trim().length<=max ? v.trim() : null;
 function publicItem(row:Listing,userId?:string) {
