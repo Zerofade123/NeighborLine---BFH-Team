@@ -1,0 +1,30 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  margin-top: var(--space-4);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Each Section already carries its own bottom margin. */
+.column > :last-child > section {
+  margin-bottom: 0;
+}
+
+/* Anchored sections stop below the sticky navigation. */
+.anchor {
+  scroll-margin-top: calc(var(--nav-height) + var(--space-2));
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+    gap: var(--space-4);
+  }
+}
