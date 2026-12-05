@@ -36,8 +36,8 @@ export function MyNeeds() {
     <MeFrame
       actions={
         empty ? undefined : (
-          <Button variant="primary" href={routes.talk} iconStart="mic">
-            Ask for something
+          <Button variant="primary" href={routes.ask} iconStart="search">
+            Request an item
           </Button>
         )
       }
@@ -64,7 +64,7 @@ export function MyNeeds() {
         />
       ) : (
         <div className={shared.stack}>
-          <Section title="What I asked for" description="Ayllo checks every new post against these and puts what fits in your Matches.">
+          <Section title="Needs I posted" description="These describe what you need. Matches are suggestions; posting a need does not reserve an item.">
             {needs.length ? (
               <ul className={shared.list}>
                 {needs.map((need) => (
@@ -89,7 +89,7 @@ export function MyNeeds() {
             )}
           </Section>
 
-          <Section title="Requests I sent" description="Interest you showed in an item. The giver chooses one neighbor.">
+          <Section title={<span id="sent-requests">Requests sent to givers</span>} description="These ask for a specific item. Wait for the giver to accept, then check the private pickup plan here.">
             {requests.length ? (
               <ul className={shared.list}>
                 {requests.map((request) => (
@@ -104,7 +104,7 @@ export function MyNeeds() {
                 icon="send"
                 headingLevel={3}
                 title="No requests sent yet"
-                description="When a match fits, tap I'm interested on it. Your requests show up here."
+                description="When an item fits, choose Ask the giver for this item. Track the giver's answer and pickup plan here."
                 actions={
                   <Button variant="secondary" href={routes.matches}>
                     See my matches

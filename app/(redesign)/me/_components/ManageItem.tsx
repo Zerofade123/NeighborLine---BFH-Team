@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ayllo/Input";
 import { PageHeader, Section } from "@/components/ayllo/Page";
 import { Photo } from "@/components/ayllo/Photo";
 import { SignInGate } from "@/components/ayllo/SignInGate";
+import { NextStep } from "@/components/ayllo/NextStep";
 import { Skeleton, SkeletonGroup } from "@/components/ayllo/Skeleton";
 import { StatusLine, statusProps } from "@/components/ayllo/StatusLine";
 import { useToast } from "@/components/ayllo/Toast";
@@ -82,7 +83,7 @@ function ManageItemBody({ id }: { id: string }) {
           description="It may have been removed. Everything you give is listed in My items."
           actions={
             <Button variant="primary" href={routes.me}>
-              Back to My items
+              Back to Giving
             </Button>
           }
         />
@@ -129,6 +130,7 @@ function ManageListing({ listing, incoming, justGiven, onGiven }: { listing: Lis
           <Card padding="lg">
             <h2 className={styles.cardTitle}>Status</h2>
             <StatusLine variant="full" {...statusProps(status)} />
+            <NextStep status={status} role="giver" />
           </Card>
 
           {listing.status === "available" ? <RequestsWaiting listing={listing} incoming={incoming} /> : null}

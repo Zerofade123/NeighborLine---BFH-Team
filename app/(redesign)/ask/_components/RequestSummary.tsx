@@ -134,8 +134,8 @@ export function RequestSummary({ fields, onChange, entryMode, note, secondary, a
     try {
       await createListing(toListingPayload(result.draft));
       void refreshAfterChange();
-      toast.success("Request posted. Ayllo is watching new posts for you.");
-      router.push(routes.matches);
+      toast.success("Your need is posted. Track it in My activity and review suggestions in Matches.");
+      router.push(routes.needs);
     } catch (error) {
       const failure = toApiError(error);
       setPublishing(false);

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ayllo/EmptyState";
 import { Section } from "@/components/ayllo/Page";
 import { Photo } from "@/components/ayllo/Photo";
 import { StatusLine } from "@/components/ayllo/StatusLine";
+import { NextStep } from "@/components/ayllo/NextStep";
 import { categoryIcon } from "@/lib/client/categories";
 import { relativeTime } from "@/lib/client/format";
 import { useMine } from "@/lib/client/hooks";
@@ -93,6 +94,7 @@ function ItemRow({ listing, incoming }: { listing: Listing; incoming: RequestVie
         <span className={styles.body}>
           <span className={styles.title}>{listing.title}</span>
           <StatusLine variant="compact" {...compactStatus(status)} />
+          <NextStep status={status} role="giver" />
           <span className={styles.meta}>
             {waiting ? <span className={styles.waiting}>{waiting === 1 ? "1 neighbor asked" : waiting + " neighbors asked"}</span> : null}
             <span>Posted {relativeTime(listing.createdAt)}</span>

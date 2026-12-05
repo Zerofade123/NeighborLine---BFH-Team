@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { routes } from "@/components/ayllo/AppShell";
 import { Button } from "@/components/ayllo/Button";
@@ -124,7 +124,6 @@ export function GiveForm() {
   const [posted, setPosted] = useState(false);
   const [suggest, setSuggest] = useState<Suggest>({ state: "idle" });
   const [suggested, setSuggested] = useState<Set<DetailKey>>(new Set());
-  const leaving = useRef<number | null>(null);
 
   // Offer the draft from an earlier visit, if there is one worth keeping.
   useEffect(() => {
@@ -136,7 +135,6 @@ export function GiveForm() {
     });
     return () => {
       alive = false;
-      if (leaving.current) window.clearTimeout(leaving.current);
     };
   }, []);
 
@@ -273,7 +271,6 @@ export function GiveForm() {
       void clearDraft();
       toast.success("Posted. Neighbors who asked for this will see it.");
       void refreshAfterChange();
-      leaving.current = window.setTimeout(() => router.push(routes.me), 1600);
     } catch (failure) {
       const error = toApiError(failure);
       if (error.signIn) {
@@ -294,9 +291,9 @@ export function GiveForm() {
           <Icon name="check" size="lg" />
         </span>
         <h2 className={styles.successTitle}>Posted</h2>
-        <p className={styles.successText}>Neighbors who asked for this will see it. Taking you to My items.</p>
+        <p className={styles.successText}>Your item is live. Next, review interested neighbors in My activity, choose one recipient, and arrange pickup. It is reserved only after you choose.</p>
         <Button href={routes.me} variant="primary" iconEnd="arrow">
-          Go to My items
+          View my item activity
         </Button>
       </Card>
     );

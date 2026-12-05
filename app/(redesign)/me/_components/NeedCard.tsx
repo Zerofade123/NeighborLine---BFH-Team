@@ -9,6 +9,7 @@ import { Toggle } from "@/components/ayllo/Choice";
 import { Chip } from "@/components/ayllo/Chip";
 import { Dialog } from "@/components/ayllo/Dialog";
 import { StatusLine } from "@/components/ayllo/StatusLine";
+import { NextStep } from "@/components/ayllo/NextStep";
 import { useToast } from "@/components/ayllo/Toast";
 import { attributeKeys, attributeLabels, categoryLabel } from "@/lib/client/categories";
 import { needItem } from "@/lib/client/format";
@@ -69,6 +70,7 @@ export function NeedCard({ need, matches, requests }: { need: Need; matches: Mat
       </div>
 
       <StatusLine variant="compact" {...compactStatus(status)} />
+      <NextStep status={status} role="recipient" />
 
       {showDescription ? <p className={styles.description}>{description}</p> : null}
 
@@ -99,8 +101,8 @@ export function NeedCard({ need, matches, requests }: { need: Need; matches: Mat
         />
       ) : active ? (
         <div className={styles.actions}>
-          <Button href={routes.matches} variant="secondary" size="sm" iconEnd="chevronRight">
-            {matchCount ? "See " + (matchCount === 1 ? "1 match" : matchCount + " matches") : "See matches"}
+          <Button href={need.status === "reserved" ? "#sent-requests" : matchCount ? routes.match(matches.find((match) => match.needId === need.id)!.id) : routes.matches} variant="secondary" size="sm" iconEnd="chevronRight">
+            {need.status === "reserved" ? "View pickup progress" : matchCount ? "Review " + (matchCount === 1 ? "1 match" : matchCount + " matches") : "Check matches"}
           </Button>
           {need.status === "open" ? (
             <Button variant="quiet" size="sm" iconStart="edit" onClick={() => setEditing(true)} disabled={!!busy}>

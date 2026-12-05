@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ayllo/Button";
 import { Card, Notice } from "@/components/ayllo/Card";
 import { StatusLine } from "@/components/ayllo/StatusLine";
+import { NextStep } from "@/components/ayllo/NextStep";
 import { useToast } from "@/components/ayllo/Toast";
 import { needItem, timeLeft } from "@/lib/client/format";
 import { refreshAfterChange } from "@/lib/client/hooks";
@@ -45,6 +46,7 @@ export function SentRequest({ request }: { request: RequestView }) {
         {forNeed ? <p className={styles.meta}>For: {forNeed}</p> : null}
       </div>
       <StatusLine variant="compact" {...compactStatus(status)} />
+      <NextStep status={status} role="recipient" />
       {request.state === "accepted" && request.handoff ? (
         <Notice tone="success" title="Pickup plan">
           <p className={styles.plan}>{request.handoff}</p>

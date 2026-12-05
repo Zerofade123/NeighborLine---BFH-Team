@@ -43,7 +43,7 @@ const SHOWCASE_IDS = ["example-textbook", "example-pantry", "example-calculator"
 const showcase = SHOWCASE_IDS.map((id) => exampleItems.find((item) => item.id === id)).filter((item) => item !== undefined);
 
 /**
- * The signed-out landing. A signed-in visitor is sent to the Matches inbox, and the skeleton
+ * The signed-out landing. A signed-in visitor is sent to Browse, and the skeleton
  * stays on screen until the session is known, so nobody sees a flash of the wrong page.
  */
 export function Landing() {
@@ -51,7 +51,7 @@ export function Landing() {
   const { user } = useSession();
 
   useEffect(() => {
-    if (user) router.replace(routes.matches);
+    if (user) router.replace(routes.board);
   }, [user, router]);
 
   // undefined: the session is loading. A user: we are on our way to /matches.
@@ -72,6 +72,11 @@ function LandingView() {
             <span className={styles.titleLine}>Ask once.</span> Your neighbors do the rest.
           </h1>
           <p className={styles.subline}>Free textbooks, food and everyday things, shared between CUNY students and neighbors.</p>
+
+          <div className={styles.give}>
+            <Button href={routes.ask} variant="primary" iconStart="search">Request an item</Button>
+            <Button href={routes.give} variant="secondary" iconStart="gift">Give an item</Button>
+          </div>
 
           <div className={styles.voice}>
             <VoiceOrb id="landing-talk" state="idle" size="md" label="Tell Ayllo what you need" hideText onPress={startTalking} />
@@ -100,13 +105,6 @@ function LandingView() {
                 </li>
               ))}
             </ul>
-          </div>
-
-          <div className={styles.give}>
-            <span className={styles.giveText}>Have something to pass on?</span>
-            <Button href={routes.give} variant="secondary" iconStart="gift">
-              Give an item
-            </Button>
           </div>
 
           <p className={styles.trust}>
@@ -163,7 +161,7 @@ function LandingView() {
         description="Examples of what gets posted near campus. Everything on Ayllo is free."
         action={
           <Button href={routes.board} variant="quiet" iconEnd="arrow">
-            See the board
+            Browse items
           </Button>
         }
         className={styles.section}

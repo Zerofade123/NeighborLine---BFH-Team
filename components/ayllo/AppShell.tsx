@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { areaLine, firstName } from "@/lib/client/format";
 import { signOutAndReset, useMatches, useSession } from "@/lib/client/hooks";
@@ -13,7 +13,6 @@ import styles from "./AppShell.module.css";
 import { Avatar } from "./Avatar";
 import { CountBadge } from "./Badge";
 import { Button } from "./Button";
-import { Sheet } from "./Dialog";
 import { Icon, type IconName } from "./Icon";
 import { Logo } from "./Logo";
 import { Menu, type MenuItem } from "./Menu";
@@ -58,11 +57,10 @@ export interface AppShellViewProps {
 }
 
 /**
- * The shell without its data: top navigation, mobile tab bar, the Give or Ask sheet, footer.
+ * The shell without its data: top navigation, mobile tab bar, direct giving and requesting actions, footer.
  * Pages never render this: the layout already wraps them in <AppShell>. The gallery uses it to show every variant.
  */
 export function AppShellView({ user, unread, pathname, onSignOut, contained = false, children }: AppShellViewProps) {
-  const [sheetOpen, setSheetOpen] = useState(false);
   const signedIn = !!user;
   const loading = user === undefined;
   const focus = FOCUS_ROUTES.some((route) => isCurrent(pathname, route));
@@ -82,15 +80,16 @@ export function AppShellView({ user, unread, pathname, onSignOut, contained = fa
 
   const links: { href: string; label: string; icon: IconName; badge?: number }[] = signedIn
     ? [
+        { href: routes.board, label: "Browse", icon: "grid" },
         { href: routes.matches, label: "Matches", icon: "bell", badge: unread },
-        { href: routes.board, label: "Board", icon: "grid" },
+        { href: routes.me, label: "My activity", icon: "user" },
       ]
-    : [{ href: routes.board, label: "Board", icon: "grid" }];
+    : [{ href: routes.board, label: "Browse", icon: "grid" }];
 
   const accountItems: MenuItem[] = [
     { id: "me", label: "My items", icon: "gift", href: routes.me },
     { id: "needs", label: "My needs", icon: "search", href: routes.needs },
-    { id: "ask", label: "Ask for an item", icon: "mic", href: routes.ask },
+    { id: "ask", label: "Request an item", icon: "search", href: routes.ask },
     { id: "settings", label: "Settings", icon: "user", href: routes.settings },
     { id: "signout", label: "Sign out", icon: "logout", onSelect: onSignOut, separated: true },
   ];
@@ -103,7 +102,7 @@ export function AppShellView({ user, unread, pathname, onSignOut, contained = fa
 
       <header className={styles.top}>
         <div className={styles.topInner}>
-          <Logo href={signedIn ? routes.matches : routes.home} />
+          <Logo href={signedIn ? routes.board : routes.home} />
 
           <nav aria-label="Main" className={cx(styles.nav, signedIn && styles.navSignedIn)}>
             <ul className={styles.navList}>
@@ -121,14 +120,18 @@ export function AppShellView({ user, unread, pathname, onSignOut, contained = fa
             </ul>
           </nav>
 
+          {!focus && !onLogin ? (
+            <div className={styles.postActions} role="group" aria-label="Give or request an item">
+              <Button href={routes.ask} variant="secondary" size="sm" iconStart="search">Request an item</Button>
+              <Button href={routes.give} variant="primary" size="sm" iconStart="gift">Give an item</Button>
+            </div>
+          ) : null}
+
           <div className={styles.end}>
             {loading ? (
               <Skeleton variant="block" width="96px" height="var(--control-sm)" />
             ) : signedIn ? (
               <>
-                <Button href={routes.give} variant="primary" size="sm" iconStart="plus" className={styles.giveButton}>
-                  Give an item
-                </Button>
                 <Menu
                   label={"Account menu for " + firstName(user.name)}
                   align="end"
@@ -144,7 +147,7 @@ export function AppShellView({ user, unread, pathname, onSignOut, contained = fa
                 />
               </>
             ) : onLogin ? null : (
-              <Button href={loginHref(pathname && pathname !== routes.home ? pathname : routes.matches)} variant="primary" size="sm">
+              <Button href={loginHref(pathname && pathname !== routes.home ? pathname : routes.board)} variant="primary" size="sm">
                 Sign in
               </Button>
             )}
@@ -166,10 +169,10 @@ export function AppShellView({ user, unread, pathname, onSignOut, contained = fa
             <nav aria-label="Footer">
               <ul className={styles.footerLinks}>
                 <li>
-                  <Link href={routes.board}>Board</Link>
+                  <Link href={routes.board}>Browse</Link>
                 </li>
                 <li>
-                  <Link href={routes.ask}>Ask for an item</Link>
+                  <Link href={routes.ask}>Request an item</Link>
                 </li>
                 <li>
                   <Link href={routes.give}>Give an item</Link>
@@ -187,27 +190,13 @@ export function AppShellView({ user, unread, pathname, onSignOut, contained = fa
       {showTabbar ? (
         <nav aria-label="Main, mobile" className={styles.tabbar}>
           <ul className={styles.tabs}>
+            <TabLink href={routes.board} label="Browse" icon="grid" pathname={pathname} />
             <TabLink href={routes.matches} label="Matches" icon="bell" pathname={pathname} badge={unread} />
-            <TabLink href={routes.board} label="Board" icon="grid" pathname={pathname} />
-            <li>
-              <button type="button" className={styles.plus} aria-haspopup="dialog" aria-label="Give or ask" onClick={() => setSheetOpen(true)}>
-                <span className={styles.plusDisc}>
-                  <Icon name="plus" size="lg" />
-                </span>
-              </button>
-            </li>
-            <TabLink href={routes.me} label="Me" icon="user" pathname={pathname} />
+            <TabLink href={routes.me} label="My activity" icon="user" pathname={pathname} />
           </ul>
         </nav>
       ) : null}
 
-      <Sheet open={sheetOpen} onClose={() => setSheetOpen(false)} title="What would you like to do?">
-        <ul className={styles.choices}>
-          <SheetChoice href={routes.talk} icon="mic" title="Ask out loud" text="Tell Ayllo what you need. It asks a few questions and writes the request." onChoose={() => setSheetOpen(false)} />
-          <SheetChoice href={routes.ask} icon="keyboard" title="Ask by typing" text="Fill in a short form instead." onChoose={() => setSheetOpen(false)} />
-          <SheetChoice href={routes.give} icon="gift" title="Give an item" text="Take a photo and post it for a neighbor." onChoose={() => setSheetOpen(false)} />
-        </ul>
-      </Sheet>
     </div>
   );
 }
@@ -222,23 +211,6 @@ function TabLink({ href, label, icon, pathname, badge }: { href: string; label: 
           {badge ? <CountBadge count={badge} label={badge === 1 ? "unread match" : "unread matches"} className={styles.tabBadge} /> : null}
         </span>
         <span className={styles.tabLabel}>{label}</span>
-      </Link>
-    </li>
-  );
-}
-
-function SheetChoice({ href, icon, title, text, onChoose }: { href: string; icon: IconName; title: string; text: string; onChoose: () => void }) {
-  return (
-    <li>
-      <Link href={href} className={styles.choice} onClick={onChoose}>
-        <span className={styles.choiceIcon} aria-hidden="true">
-          <Icon name={icon} size="lg" />
-        </span>
-        <span className={styles.choiceText}>
-          <strong>{title}</strong>
-          <span>{text}</span>
-        </span>
-        <Icon name="chevronRight" />
       </Link>
     </li>
   );

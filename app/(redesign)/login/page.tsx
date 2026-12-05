@@ -26,8 +26,8 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
   const rawNext = one(params.next);
-  // Same-origin paths only. Without a `next`, the Matches inbox is home.
-  const next = rawNext ? safeNextPath(rawNext) : "/matches";
+  // Preserve the action the person started. A general sign-in opens neutral browsing.
+  const next = rawNext ? safeNextPath(rawNext) : "/board";
   const dev: DevUser[] | null = devAuthEnabled() ? devUsers.map(({ id, name, email, role }) => ({ id, name, email, role })) : null;
   return (
     <LoginView

@@ -20,6 +20,7 @@
     "test:request": "node --test tests/request-assist.test.mjs tests/request-flow.test.mjs",
     "test:integration": "node scripts/test-integration.mjs",
     "seed": "node scripts/seed.mjs",
+    "test:flow": "node --experimental-strip-types --test tests/flow.test.ts",
     "test:talk": "node --experimental-strip-types --test tests/talk.test.ts"
   },
   "dependencies": {

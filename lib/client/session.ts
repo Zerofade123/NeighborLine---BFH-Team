@@ -43,6 +43,6 @@ export async function saveArea(area: string, radius: Radius): Promise<Profile> {
 }
 
 /** Where to send a signed-out person, coming back to `next` after sign-in. */
-export function loginHref(next = "/matches"): string {
+export function loginHref(next = "/board"): string {
   return "/login?next=" + encodeURIComponent(next);
 }

@@ -98,7 +98,7 @@ export function InterestForm({ item, needId, onSent, onCancel }: InterestFormPro
     <form className={styles.interest} onSubmit={submit} noValidate aria-labelledby="interest-title">
       <div className={styles.interestHead}>
         <h2 id="interest-title" className={styles.interestTitle}>
-          Tell {giver} you&rsquo;re interested
+          Ask {giver} for this item
         </h2>
         <p className={styles.muted}>{giver} sees your first name and your note. Never share an address or a phone number.</p>
       </div>
@@ -125,7 +125,7 @@ export function InterestForm({ item, needId, onSent, onCancel }: InterestFormPro
       {canCall ? (
         <Checkbox
           label="Ayllo may call me about this item"
-          description="Only for this item. You can pause calls any time in My corner."
+          description="Only for this item. You can pause calls any time in My activity."
           checked={callOptIn}
           onChange={(event) => setCallOptIn(event.target.checked)}
         />
@@ -139,7 +139,7 @@ export function InterestForm({ item, needId, onSent, onCancel }: InterestFormPro
 
       <div className={styles.formActions}>
         <Button type="submit" variant="primary" loading={busy} iconStart="send">
-          Send my interest
+          Send request to giver
         </Button>
         {onCancel ? (
           <Button variant="quiet" onClick={onCancel} disabled={busy}>
