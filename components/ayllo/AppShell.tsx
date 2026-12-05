@@ -143,7 +143,8 @@ export function AppShellView({ user, unread, pathname, onSignOut, contained = fa
                   }
                 />
               </>
-            ) : onLogin ? null : (
+            ) : onLogin || pathname === routes.home ? null : (
+              // The landing has its own Get started button, so the header leaves Sign in out there.
               <Button href={loginHref(pathname && pathname !== routes.home ? pathname : routes.matches)} variant="primary" size="sm">
                 Sign in
               </Button>
