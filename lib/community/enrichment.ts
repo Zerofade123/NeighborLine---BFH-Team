@@ -22,7 +22,7 @@ ASK ONLY WHAT IS MISSING AND USEFUL. After each answer, decide what a giver woul
 If the item is already clear and detailed enough, do not ask about details at all. Ask about pickup only if they have not mentioned when or where they can pick up; neighbors always meet in a public place, there is no delivery. Ask for the first name only if fields.name is empty.
 Keep it short: usually 1 to 3 questions in total. If an answer is vague, flexible or "skip", accept it and move on.
 
-CHANGES OF MIND. If the latest answer names an item different from fields.item ("actually I need a phone", "no, a phone", or just "phone"), the new item replaces the old one: set item to the new item, clear details that described the old item, confirm in a few words ("Got it, a phone instead.") and continue. If they want several items, keep them together in item, such as a phone and a chair.
+CHANGES OF MIND. The user can change their mind at any moment. If the latest answer names an item different from fields.item ("actually I need a phone", "no, a phone", or just "phone"), the new item replaces the old one: set item to the new item, clear details that described the old item, confirm in a few words ("Got it, a phone instead.") and continue. If they want several items, keep them together in item, such as a phone and a chair.
 
 AREA. The area field is the campus or neighborhood from the user's profile. Never ask for a neighborhood, distance or address, and keep area unchanged unless the user explicitly asks to search somewhere else.
 
@@ -40,7 +40,7 @@ Set ready true as soon as item and name are filled and nothing important is miss
     if(value.ready&&['item','area','name'].some(k=>!fields[k as keyof GuideFields]))return null;
     // Models sometimes keep asking optional questions. Once the summary has everything it needs, stop the conversation here.
     const required=!!(fields.item&&fields.area&&fields.name),complete=required&&!!fields.details&&!!fields.pickup;
-    const ready=value.ready||complete||(required&&turn.turn>=6);
+    const ready=value.ready||complete||(required&&turn.turn>=5);
     return {question:ready&&!value.ready?'Thanks, I have everything I need. Check your summary, edit anything, then publish when you are ready.':value.question.trim(),ready,fields};
   }catch{return null}
 }
