@@ -29,7 +29,7 @@ const AI_RESTING = "Ayllo’s writing help is resting until tomorrow. You can st
 export function AskView({ initialItem }: { initialItem: string }) {
   return (
     <Container size="narrow">
-      <PageHeader title="Ask for what you need" description="Ask once. Ayllo checks every new post for you and tells you when something fits." />
+      <PageHeader title="Request an item" description="Describe what you need by talking or typing, review the summary, then publish. This posts your need; it does not reserve an item." />
       <SignInGate
         title="Sign in to ask"
         description="Posting a request needs an account, so neighbors can answer you. It only takes a minute, and it’s always free."

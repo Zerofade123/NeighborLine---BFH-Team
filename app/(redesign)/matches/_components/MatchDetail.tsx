@@ -23,6 +23,7 @@ import { useSession } from "@/lib/client/hooks";
 import { callSentence, statusForCall } from "@/lib/client/status";
 
 import { ItemActions } from "../../item/_components/ItemActions";
+import { NextStep } from "@/components/ayllo/NextStep";
 import { ItemFacts } from "../../item/_components/ItemFacts";
 import { SafetyMenu } from "../../item/_components/SafetyMenu";
 import styles from "./MatchDetail.module.css";
@@ -151,6 +152,7 @@ function Detail({ entry, headingLevel, callsOn, dismiss }: { entry: InboxEntry; 
 
       <section className={styles.next} aria-label="Where this stands">
         <StatusLine {...statusProps(status)} />
+        <NextStep status={status} role="recipient" />
         <ItemActions item={item} request={request} signedIn={user === undefined ? undefined : signedIn} needId={match.needId} />
       </section>
 

@@ -19,6 +19,7 @@ import { statusForPublicListing, statusForRequest } from "@/lib/client/status";
 import type { Listing } from "@/lib/client/types";
 
 import { ItemActions } from "./ItemActions";
+import { NextStep } from "@/components/ayllo/NextStep";
 import { ItemFacts } from "./ItemFacts";
 import { requestFor } from "./requestFor";
 import { SafetyMenu } from "./SafetyMenu";
@@ -111,6 +112,7 @@ export function ItemView({ id }: { id: string }) {
           </p>
 
           {isRequest ? null : <StatusLine {...statusProps(status)} className={styles.status} />}
+          {!isRequest && !item.sample && !item.mine && (live || item.status === "available") ? <NextStep status={status} role="recipient" /> : null}
 
           {isRequest ? (
             item.mine || item.sample ? (

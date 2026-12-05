@@ -14,15 +14,18 @@
   height: var(--space-4);
 }
 
+.tile { fill: var(--color-primary); }
+
+.home,
 .neighbor {
-  fill: var(--color-primary);
+  fill: none;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.gift {
-  fill: var(--color-accent);
-  stroke: var(--color-bg);
-  stroke-width: 2;
-}
+.home { stroke: var(--color-bg); }
+.neighbor { stroke: var(--color-accent); }
 
 .word {
   font-family: var(--font-display);

@@ -19,7 +19,7 @@ export interface SubNavItem {
 }
 
 export interface SubNavProps {
-  /** Accessible name of the navigation: "My corner". */
+  /** Accessible name of the navigation: "My activity". */
   label: string;
   items: readonly SubNavItem[];
   /** Override the current path (gallery, tests). Defaults to the real one. */
@@ -77,12 +77,12 @@ export interface MeNavProps {
 export function MeNav({ waitingRequests, openNeeds, pathname, className }: MeNavProps) {
   return (
     <SubNav
-      label="My corner"
+      label="My activity"
       pathname={pathname}
       className={className}
       items={[
-        { href: meRoutes.items, label: "My items", exact: true, count: waitingRequests, countLabel: waitingRequests + (waitingRequests === 1 ? " request waiting" : " requests waiting") },
-        { href: meRoutes.needs, label: "My needs", count: openNeeds, countLabel: openNeeds + (openNeeds === 1 ? " open need" : " open needs") },
+        { href: meRoutes.items, label: "Giving", exact: true, count: waitingRequests, countLabel: waitingRequests + (waitingRequests === 1 ? " request waiting" : " requests waiting") },
+        { href: meRoutes.needs, label: "Requesting", count: openNeeds, countLabel: openNeeds + (openNeeds === 1 ? " open need" : " open needs") },
         { href: meRoutes.settings, label: "Settings" },
       ]}
     />

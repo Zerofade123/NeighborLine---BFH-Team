@@ -1,6 +1,6 @@
 "use client";
 /*
-  The top of every P5 page under /me: the sign-in gate, the "My corner" header with My area,
+  The top of every P5 page under /me: the sign-in gate, the "My activity" header with My area,
   and the My items / My needs / Settings navigation with its counts.
   Not a layout file on purpose: /me/settings (P6) renders its own header and MeNav.
 */
@@ -27,7 +27,7 @@ export interface MeFrameProps {
 
 export function MeFrame({ actions, children }: MeFrameProps) {
   return (
-    <SignInGate title="Sign in to see My corner" description="Your items, your needs and your settings are private to your account." fallback={<FrameSkeleton />}>
+    <SignInGate title="Sign in to see My activity" description="Your items, your needs and your settings are private to your account." fallback={<FrameSkeleton />}>
       <MeHeader actions={actions} />
       {children}
     </SignInGate>
@@ -42,7 +42,7 @@ function MeHeader({ actions }: { actions?: ReactNode }) {
   return (
     <>
       <PageHeader
-        title="My corner"
+        title="My activity"
         description={area ? "My area: " + area : "Set your CUNY campus or neighborhood in Settings so Ayllo can match nearby."}
         actions={actions}
         className={styles.header}
@@ -54,7 +54,7 @@ function MeHeader({ actions }: { actions?: ReactNode }) {
 
 function FrameSkeleton() {
   return (
-    <SkeletonGroup label="Loading My corner">
+    <SkeletonGroup label="Loading My activity">
       <div className={styles.skeletonHeader}>
         <Skeleton width="12ch" height="var(--space-5)" />
         <Skeleton width="30ch" />
@@ -88,7 +88,7 @@ export function LoadError({ error, onRetry, next }: { error: unknown; onRetry: (
   return (
     <EmptyState
       tone="error"
-      title={signIn ? "Your session ended" : "My corner didn't load"}
+      title={signIn ? "Your session ended" : "My activity didn't load"}
       description={signIn ? "Sign in again to see your items and needs." : errorText(error)}
       actions={
         signIn ? (

@@ -83,7 +83,7 @@ function Inbox({ children }: { children: ReactNode }) {
           Check again
         </Button>
         <Button href={routes.ask} variant="primary" size="sm" iconStart="plus">
-          Ask for something
+          Request an item
         </Button>
       </div>
       {inbox.validating && !inbox.loading && !checking ? (

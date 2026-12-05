@@ -23,8 +23,8 @@ import styles from "../page.module.css";
 type TabId = "items" | "asking";
 type SortId = "new" | "az";
 
-const TITLE = "Board";
-const DESCRIPTION = "Everything here is free. Can't find it? Ask once and Ayllo will watch for it.";
+const TITLE = "Browse";
+const DESCRIPTION = "Find something you need, or help a neighbor. Ask the giver about an item you like; it is reserved only when they accept. Can't find it? Request an item.";
 const FOOD_LINE = "Sealed, unexpired food only. Check the label for allergens.";
 const ID_BASE = "board";
 const NONE: Listing[] = [];

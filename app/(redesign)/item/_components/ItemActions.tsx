@@ -43,6 +43,11 @@ export function ItemActions({ item, request, signedIn, needId }: ItemActionsProp
   const [error, setError] = useState<string | null>(null);
 
   if (item.mine) {
+    if (item.kind === "request") return (
+      <Notice tone="info" icon="search" title="This is your posted need" action={<Button href={routes.needs} variant="primary">View requesting activity</Button>}>
+        Track suggestions, requests sent to givers, and pickup plans in My activity, under Requesting.
+      </Notice>
+    );
     return (
       <Notice tone="info" icon="gift" title="This is your item" action={<Button href={"/me/items/" + encodeURIComponent(item.id)} variant="primary">Manage it</Button>}>
         See who asked for it, choose one neighbor and plan the pickup.
@@ -160,7 +165,7 @@ export function ItemActions({ item, request, signedIn, needId }: ItemActionsProp
   return (
     <div className={styles.actions}>
       <Button variant="primary" size="lg" iconStart="heart" onClick={() => setAsking(true)} disabled={signedIn === undefined}>
-        I&rsquo;m interested
+        Ask the giver for this item
       </Button>
       <p className={styles.note}>Showing interest does not reserve the item.</p>
     </div>

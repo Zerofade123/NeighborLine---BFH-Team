@@ -21,7 +21,7 @@ export function SettingsPage() {
   if (error && !error.signIn && error.status !== 401) {
     return (
       <>
-        <PageHeader title="My corner" />
+        <PageHeader title="My activity" />
         <SectionError title="Your settings didn't load" message={error.message} onRetry={() => void refresh()} />
       </>
     );
@@ -41,7 +41,7 @@ function Settings() {
 
   return (
     <>
-      <PageHeader title="My corner" description={areaLine(user) || "Set your campus or neighborhood so Ayllo can find matches near you."} />
+      <PageHeader title="My activity" description={areaLine(user) || "Set your campus or neighborhood so Ayllo can find matches near you."} />
       <MeNav waitingRequests={waitingRequests} openNeeds={openNeeds} />
       <div className={styles.layout}>
         <div className={styles.column}>
