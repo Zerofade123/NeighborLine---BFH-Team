@@ -1,0 +1,108 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.title {
+  font-size: var(--text-20);
+  line-height: var(--leading-title);
+  letter-spacing: var(--tracking-title);
+}
+
+.progress {
+  flex: none;
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  color: var(--color-muted);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: calc(var(--space-12) + var(--space-4)) minmax(0, 1fr);
+  gap: var(--space-1);
+  align-items: baseline;
+  padding: calc(var(--space-1) + var(--space-half)) 0;
+  border-top: var(--border);
+}
+
+.term {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--color-sunken);
+  border-radius: var(--radius-full);
+  color: var(--color-muted);
+  transition:
+    background-color var(--duration-slow) var(--ease-out),
+    color var(--duration-slow) var(--ease-out);
+}
+
+.filled .mark {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.filled .mark svg {
+  stroke-width: 3;
+}
+
+.value {
+  min-width: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.filled .value {
+  animation: filled var(--duration-slow) var(--ease-out);
+}
+
+@keyframes filled {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-half));
+  }
+}
+
+.waiting {
+  font-weight: var(--weight-regular);
+  color: var(--color-muted);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}

@@ -1,0 +1,134 @@
+.modal {
+  width: min(100% - var(--space-4), calc(var(--space-12) * 5));
+  max-width: none;
+  max-height: min(100dvh - var(--space-4), calc(var(--space-12) * 7));
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--color-ink);
+  overscroll-behavior: contain;
+}
+
+.modal::backdrop {
+  background: var(--color-scrim);
+}
+
+.modal[open] {
+  animation: rise var(--duration-base) var(--ease-out);
+}
+
+.modal[open]::backdrop {
+  animation: fade var(--duration-base) var(--ease-out);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.title {
+  font-size: var(--text-20);
+  line-height: var(--leading-title);
+  letter-spacing: var(--tracking-title);
+  padding-top: var(--space-1);
+}
+
+.close {
+  flex: none;
+  margin: calc(var(--space-half) * -1) calc(var(--space-1) * -1) 0 0;
+}
+
+.description {
+  color: var(--color-muted);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}
+
+@media (max-width: 479px) {
+  .actions {
+    flex-direction: column-reverse;
+  }
+
+  .actions > * {
+    width: 100%;
+  }
+}
+
+/* Sheet: from the bottom on phones */
+.handle {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .bottom {
+    width: 100%;
+    max-height: min(100dvh - var(--space-6), 100dvh);
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .bottom[open] {
+    animation-name: sheet-up;
+    animation-duration: var(--duration-slow);
+  }
+
+  .bottom .panel {
+    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
+
+  .bottom .handle {
+    display: block;
+    align-self: center;
+    width: var(--space-5);
+    height: var(--space-half);
+    margin-top: calc(var(--space-1) * -1);
+    background: var(--color-border);
+    border-radius: var(--radius-full);
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}

@@ -1,0 +1,153 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(var(--lift));
+  }
+
+  .card:hover .title {
+    color: var(--color-primary);
+  }
+}
+
+.photo {
+  position: relative;
+}
+
+.badges {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  display: flex;
+  gap: var(--space-half);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.giver {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+.giverText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  font-size: var(--text-20);
+  line-height: var(--leading-title);
+  letter-spacing: var(--tracking-title);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+/* The title link covers the whole card: one tab stop, one large target. */
+.link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.description {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.meta {
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+/* Featured: opens a row group. Two columns wide, photo beside the text from 768 px. */
+.featured {
+  grid-column: span 2;
+}
+
+@media (min-width: 768px) {
+  .featured:not(.request) {
+    flex-direction: row;
+    align-items: stretch;
+    gap: var(--space-3);
+    padding: var(--space-2);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .featured:not(.request) .photo {
+    flex: 0 0 46%;
+  }
+
+  .featured:not(.request) .body {
+    justify-content: center;
+    gap: var(--space-1);
+    padding-right: var(--space-2);
+  }
+
+  .featured:not(.request) .title {
+    font-size: var(--text-32);
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+  }
+}
+
+/* Request: no photo, a note-like card */
+.request {
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.requestFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-1);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  color: var(--color-primary);
+  font-weight: var(--weight-semibold);
+}

@@ -1,0 +1,176 @@
+/*
+  Ayllo design tokens.
+  The single source of truth for color, type, spacing, radius, shadow, motion and layers.
+  Imported once by app/(redesign)/layout.tsx. Components only use these variables:
+  no hardcoded colors, sizes, radii or shadows anywhere in components/ayllo.
+
+  Contrast (WCAG 2.1), checked for every text/background pair used by the components:
+    ink on bg 15.0 · ink on surface 16.4 · ink on sunken 13.7
+    ink on primary-soft 13.7 · ink on accent 10.2 · ink on accent-soft 14.6
+    muted on bg 6.7 · muted on surface 7.3 · muted on sunken 6.1
+    muted on primary-soft 6.1 · muted on accent-soft 6.5
+    primary on bg 7.3 · primary on surface 8.0 · primary on primary-soft 6.7
+    on-primary on primary 8.0 · on-primary on primary-hover 11.1 · accent on primary 5.0
+    on-accent on accent 8.5 · on-accent on accent-soft 12.2
+    success on success-soft 6.1 · warning on warning-soft 6.5 · danger on danger-soft 5.8
+    danger on surface 6.9 · danger on bg 6.3 · on-danger on danger 6.9 · on-ink on ink 16.4
+    border-strong on surface 3.9 · on bg 3.6 (non-text, needs 3.0)
+    Never: accent as text on a light surface, muted on accent, white on accent.
+*/
+:root {
+  color-scheme: light;
+
+  /* Color: surfaces */
+  --color-bg: #f8f5ec; /* warm off-white page background */
+  --color-surface: #ffffff; /* cards, inputs, sheets */
+  --color-sunken: #efebde; /* skeletons, wells, quiet fills */
+
+  /* Color: text */
+  --color-ink: #13231b; /* near-black green */
+  --color-muted: #4b5a51; /* secondary text */
+  --color-on-ink: #ffffff;
+  --color-on-ink-wash: rgb(255 255 255 / 0.12); /* hover wash for controls on an ink surface (toast) */
+
+  /* Color: lines */
+  --color-border: #e0dccd; /* decorative 1 px borders */
+  --color-border-strong: #78837b; /* control outlines, 3:1 on surface */
+
+  /* Color: brand */
+  --color-primary: #1d5b43; /* deep green */
+  --color-primary-hover: #134430;
+  --color-primary-soft: #e1eee5;
+  --color-on-primary: #ffffff;
+  --color-accent: #ffc247; /* marigold: new match, active state, the orb. Sparingly. */
+  --color-accent-soft: #fff1cc;
+  --color-on-accent: #3d2a00;
+
+  /* Color: semantic */
+  --color-success: #1c6340;
+  --color-success-soft: #e0f0e5;
+  --color-warning: #7a4a00;
+  --color-warning-soft: #fdefcb;
+  --color-danger: #a5301a;
+  --color-danger-hover: #84240f;
+  --color-danger-soft: #fbe6e0;
+  --color-on-danger: #ffffff;
+
+  /* Color: overlays */
+  --color-scrim: rgb(19 35 27 / 0.48);
+  --color-photo-wash: rgb(19 35 27 / 0.04);
+
+  /* Voice orb. The only gradients in the product live here. */
+  --orb-idle: radial-gradient(circle at 32% 28%, #2f7d5e 0%, #1d5b43 55%, #123f2e 100%);
+  --orb-listening: radial-gradient(circle at 32% 28%, #ffe29a 0%, #ffc247 50%, #f29d1c 100%);
+  --orb-thinking: conic-gradient(from 0deg, #1d5b43, #ffc247, #2f7d5e, #1d5b43);
+  --orb-speaking: radial-gradient(circle at 50% 50%, #3d9070 0%, #1d5b43 60%, #123f2e 100%);
+  --orb-error: radial-gradient(circle at 32% 28%, #c9573f 0%, #a5301a 60%, #7c2110 100%);
+  --orb-halo-primary: rgb(29 91 67 / 0.16);
+  --orb-halo-accent: rgb(255 194 71 / 0.38);
+  --orb-halo-danger: rgb(165 48 26 / 0.16);
+
+  /* Type: families (set by next/font in the layout, with safe fallbacks) */
+  --font-display: var(--font-bricolage), "Figtree", system-ui, sans-serif;
+  --font-body: var(--font-figtree), system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Type: the scale. Only these sizes exist. */
+  --text-13: 0.8125rem;
+  --text-16: 1rem;
+  --text-20: 1.25rem;
+  --text-32: 2rem;
+  --text-48: 3rem;
+  --text-64: 4rem;
+  --text-display: var(--text-48); /* hero: 48 on mobile, 64 from 768 px (see base.css) */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --leading-display: 1.02;
+  --leading-heading: 1.12;
+  --leading-title: 1.3;
+  --leading-body: 1.5;
+  --leading-caption: 1.4;
+
+  --tracking-display: -0.035em;
+  --tracking-heading: -0.025em;
+  --tracking-title: -0.01em;
+  --tracking-caps: 0.06em;
+
+  /* Spacing: 8 px grid (4 px half step for tight icon gaps only) */
+  --space-half: 4px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-8: 64px;
+  --space-10: 80px;
+  --space-12: 96px;
+
+  /* Radius */
+  --radius: 12px; /* cards, inputs, photos, dialogs */
+  --radius-small: 6px; /* only for controls smaller than 32 px (checkbox box) */
+  --radius-full: 999px; /* pills, avatars, buttons */
+
+  /* Elevation: one soft level, always paired with the 1 px border */
+  --border: 1px solid var(--color-border);
+  --shadow: 0 1px 2px rgb(19 35 27 / 0.05), 0 12px 32px rgb(19 35 27 / 0.08);
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 250ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --lift: -2px; /* card hover lift */
+
+  /* Focus ring */
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --focus-color: var(--color-primary);
+  --focus-color-on-dark: var(--color-accent);
+
+  /* Controls */
+  --control-xs: 36px; /* visual height of small buttons and chips: their touch area stays 44 px */
+  --control-sm: 44px; /* also the minimum touch target */
+  --control-md: 48px;
+  --control-lg: 56px;
+  --touch-target: 44px;
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+
+  /* Layout */
+  --container-max: 1200px;
+  --container-pad: var(--space-2);
+  --nav-height: 64px;
+  --tabbar-height: 64px;
+  --measure: 62ch; /* comfortable reading width */
+
+  /* Layers */
+  --z-base: 0;
+  --z-raised: 10;
+  --z-sticky: 100;
+  --z-nav: 200;
+  --z-menu: 300;
+  --z-overlay: 400;
+  --z-toast: 500;
+  --z-skip: 600;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --text-display: var(--text-64);
+    --container-pad: var(--space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 1ms;
+    --duration-base: 1ms;
+    --duration-slow: 1ms;
+    --lift: 0px;
+  }
+}

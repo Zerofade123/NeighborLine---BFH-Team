@@ -1,0 +1,120 @@
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: calc(var(--space-12) + var(--space-3));
+  max-height: 40dvh;
+  padding: var(--space-half);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.feed:focus-visible {
+  border-radius: var(--radius);
+}
+
+.placeholder {
+  margin: auto;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  max-width: 88%;
+  animation: caption-in var(--duration-slow) var(--ease-out) both;
+}
+
+@keyframes caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+  }
+}
+
+.speaker {
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+/* Ayllo: large, calm, on the left */
+.ayllo {
+  align-self: flex-start;
+}
+
+.ayllo .speaker {
+  color: var(--color-primary);
+}
+
+.ayllo .text {
+  font-family: var(--font-display);
+  font-size: var(--text-20);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-title);
+  letter-spacing: var(--tracking-title);
+}
+
+/* The person: a soft bubble on the right */
+.you {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.you .text {
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius);
+}
+
+.pending .text {
+  color: var(--color-muted);
+}
+
+.ellipsis {
+  animation: blink 1200ms ease-in-out infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+/* A refusal of a banned item: kind and clear */
+.refusal .text {
+  padding: var(--space-2);
+  background: var(--color-warning-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-body);
+  font-size: var(--text-16);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  letter-spacing: 0;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  align-self: center;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-sunken);
+  border-radius: var(--radius);
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  color: var(--color-muted);
+}
+
+.note svg {
+  margin-top: 1px;
+}

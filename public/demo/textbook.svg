@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Illustration of a calculus textbook on a desk">
+  <rect width="800" height="1000" fill="#efe6d2"/>
+  <rect y="760" width="800" height="240" fill="#d9c7a3"/>
+  <rect y="760" width="800" height="10" fill="#c7b38b"/>
+  <!-- notebook under the book -->
+  <g transform="rotate(-7 400 560)">
+    <rect x="170" y="250" width="470" height="600" rx="10" fill="#f8f5ec" stroke="#cdbf9f" stroke-width="4"/>
+    <g stroke="#cdbf9f" stroke-width="3">
+      <line x1="215" y1="330" x2="595" y2="330"/>
+      <line x1="215" y1="380" x2="595" y2="380"/>
+      <line x1="215" y1="430" x2="595" y2="430"/>
+    </g>
+  </g>
+  <!-- the textbook -->
+  <g transform="rotate(5 400 520)">
+    <rect x="196" y="196" width="440" height="610" rx="8" fill="#0f2f22" opacity="0.18"/>
+    <rect x="180" y="180" width="440" height="610" rx="8" fill="#1d5b43"/>
+    <rect x="180" y="180" width="34" height="610" rx="8" fill="#134430"/>
+    <rect x="240" y="236" width="330" height="8" fill="#ffc247"/>
+    <text x="240" y="330" font-family="Georgia, 'Times New Roman', serif" font-size="68" font-weight="700" fill="#ffffff">Calculus</text>
+    <text x="240" y="384" font-family="Georgia, 'Times New Roman', serif" font-size="30" fill="#e1eee5">Early Transcendentals</text>
+    <!-- a curve and its tangent -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M250 660 C 330 660, 380 470, 560 450" stroke="#ffc247" stroke-width="8"/>
+      <line x1="300" y1="640" x2="520" y2="470" stroke="#e1eee5" stroke-width="4" stroke-dasharray="4 14"/>
+      <line x1="250" y1="690" x2="570" y2="690" stroke="#e1eee5" stroke-width="4"/>
+      <line x1="250" y1="690" x2="250" y2="440" stroke="#e1eee5" stroke-width="4"/>
+    </g>
+    <circle cx="410" cy="556" r="11" fill="#ffffff"/>
+    <rect x="240" y="720" width="150" height="40" rx="20" fill="#ffc247"/>
+    <text x="315" y="748" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#3d2a00">8th edition</text>
+  </g>
+  <!-- pencil -->
+  <g transform="rotate(-28 640 860)">
+    <rect x="520" y="850" width="220" height="20" rx="4" fill="#ffc247"/>
+    <rect x="520" y="850" width="30" height="20" rx="4" fill="#a5301a"/>
+    <path d="M740 850 l34 10 -34 10z" fill="#e8d7b0"/>
+    <path d="M762 856.5 l12 3.5 -12 3.500z" fill="#13231b"/>
+  </g>
+</svg>
