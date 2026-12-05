@@ -14,8 +14,7 @@
     loadingBadge=true;
     try {
       const data=await api('matches'); inbox=data.matches; aiAvailable=data.aiSuggestionsAvailable;
-      $('#match-count').textContent=data.unread;
-      $('#match-count').hidden=!data.unread;
+      document.querySelectorAll('[data-match-count]').forEach(el=>{el.textContent=data.unread;el.hidden=!data.unread});
       $('#matches-button').setAttribute('aria-label','My matches'+(data.unread?', '+data.unread+' unread':''));
     } catch { /* Keep the last known count if a refresh fails. */ }
     finally { loadingBadge=false; }
@@ -28,7 +27,7 @@
       let html='<div class="dialog-intro"><span class="eyebrow">FOUND WITH YOUR NEED IN MIND</span><h2>A little closer to what you need.</h2><p>Your matches stay here between visits. An alert does not reserve an item; the giver chooses a recipient.</p></div><div class="inbox-toolbar"><button class="button outline" data-compose="request">Post a need</button><button class="text-button" id="refresh-matches">Check again</button><button class="text-button" id="edit-needs">My needs</button></div>';
       if(!inbox.length)html+='<div class="inbox-empty"><span>'+icon('furniture')+'</span><h3>Something good may be on its way.</h3><p>Post the item you need, add your neighborhood and useful details, then check this inbox. New matches appear here when a giver posts.</p><small>In-app alerts only. No texts or calls are sent.</small></div>';
       else html+='<div class="match-list">'+inbox.map(m=>'<article class="match-card">'+(m.item.photos[0]?'<img src="'+esc(m.item.photos[0])+'" alt="'+esc(m.item.title)+'">':'')+'<div class="match-content"><div class="match-label">'+esc(m.label)+(m.read?'':'<span class="unread-tag">New</span>')+'</div><h3>'+esc(m.item.title)+'</h3><p class="match-for">For your need: '+esc(m.needTitle)+'</p><p class="match-reason">'+esc(m.reason)+'</p><p class="match-by">Shared by '+esc(m.item.name)+' · '+esc(m.item.area)+'</p><div class="match-actions"><button class="button primary" data-match="'+esc(m.id)+'">See this item</button><button class="text-button" data-dismiss-match="'+esc(m.id)+'">Not for me</button></div></div></article>').join('')+'</div><p class="card-summary">Match labels describe relevance, not a probability or a safety check. Availability is checked again before a request or reservation.</p>';
-      show(html,'YOUR MATCH INBOX');
+      show(html,'My matches');
       $('#refresh-matches').onclick=async()=>{const b=$('#refresh-matches');b.disabled=true;try{await send('matches',{action:'refresh'});await openMatches();await refreshBadge()}catch(error){toast(error.message);b.disabled=false}};
       $('#edit-needs').onclick=()=>openCorner('needs');
       document.querySelectorAll('[data-match]').forEach(b=>b.onclick=async()=>{const match=inbox.find(m=>m.id===b.dataset.match);try{await send('matches/'+match.id,{action:'read'},'PATCH');await refresh();const item=listings.find(i=>i.id===match.item.id);if(!item){toast('That item is no longer available. Your inbox has been refreshed.');await openMatches();return}openDetail({...item,matchingNeedId:match.needId});await refreshBadge()}catch(error){toast(error.message)}});
@@ -59,17 +58,15 @@
   }
   function block(type,id){
     if(!session){show(signInNotice());return}
-    show('<div class="dialog-intro"><h2>Make a little space.</h2><p>Blocking hides your listings and matches from each other while signed in, and prevents new requests and approvals between you. Any reservation between you will be released and its private pickup plan cleared.</p><p>Public listings can still be viewed anonymously. You can undo the block in My corner.</p></div><div class="form-actions"><button class="button outline" id="cancel-block">Go back</button><button class="button primary" id="confirm-block">Block user</button></div><p class="form-error" id="safety-error" role="alert" hidden></p>');
+    show('<div class="dialog-intro"><h2>Make a little space.</h2><p>Blocking hides your listings and matches from each other while signed in, and prevents new requests and approvals between you. Any reservation between you will be released and its private pickup plan cleared.</p><p>Public listings can still be viewed anonymously. You can undo the block in My corner, under Settings.</p></div><div class="form-actions"><button class="button outline" id="cancel-block">Go back</button><button class="button primary" id="confirm-block">Block user</button></div><p class="form-error" id="safety-error" role="alert" hidden></p>');
     $('#cancel-block').onclick=()=>openCorner();$('#confirm-block').onclick=async()=>{const b=$('#confirm-block');b.disabled=true;try{await send('safety',{action:'block',targetType:type,targetId:id});await refresh();await refreshBadge();modal.close();toast('User blocked. Requests and approvals between you are stopped.')}catch(error){$('#safety-error').hidden=false;$('#safety-error').textContent=error.message;b.disabled=false}};
   }
   async function openBlocks(){
     if(!session){show(signInNotice());return}
-    try{const data=await api('safety');show('<div class="dialog-intro"><h2>Your boundaries.</h2><p>Unblocking allows future interactions. It does not restore withdrawn requests or pickup plans.</p></div>'+(data.blocks.length?data.blocks.map(b=>'<div class="corner-item"><h3>'+esc(b.label)+'</h3><button class="button outline" data-unblock="'+esc(b.id)+'">Unblock</button></div>').join(''):'<div class="inbox-empty"><p>You have not blocked anyone.</p></div>'));document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await send('safety/'+b.dataset.unblock,{},'PATCH');await refresh();await openBlocks()}catch(error){toast(error.message);b.disabled=false}})}catch(error){toast(error.message)}
+    try{const data=await api('safety');show('<div class="dialog-intro"><h2>Your boundaries.</h2><p>Unblocking allows future interactions. It does not restore withdrawn requests or pickup plans.</p></div>'+(data.blocks.length?data.blocks.map(b=>'<div class="corner-item"><h3>'+esc(b.label)+'</h3><button class="button outline" data-unblock="'+esc(b.id)+'">Unblock</button></div>').join(''):'<div class="inbox-empty"><p>You have not blocked anyone.</p></div>')+'<button class="text-button" id="blocks-back">Back to settings</button>','Blocked users');$('#blocks-back').onclick=()=>openCorner('settings');document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await send('safety/'+b.dataset.unblock,{},'PATCH');await refresh();await openBlocks()}catch(error){toast(error.message);b.disabled=false}})}catch(error){toast(error.message)}
   }
   function enhanceDetail(item){if(item.sample||item.mine)return;content.insertAdjacentHTML('beforeend',safetyButtons('listing',item.id));bindSafety()}
   function enhanceCorner(data){
-    content.insertAdjacentHTML('beforeend','<div class="corner-tools"><button class="text-button" id="corner-matches">My matches</button><button class="text-button" id="corner-blocks">Blocked users</button></div>');
-    $('#corner-matches').onclick=openMatches;$('#corner-blocks').onclick=openBlocks;
     document.querySelectorAll('[data-edit-need]').forEach(b=>b.onclick=()=>editNeed(data.needs.find(n=>n.id===b.dataset.editNeed)));
     bindSafety();
   }
@@ -78,5 +75,5 @@
     $('#need-details-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await send('needs/'+need.id,{action:'details',area:e.target.elements.area.value,description:e.target.elements.description.value,attributes:values(e.target)},'PATCH');await openMatches();await refreshBadge()}catch(error){$('#need-details-error').hidden=false;$('#need-details-error').textContent=error.message;b.disabled=false}};
   }
   $('#matches-button').onclick=openMatches;$('#mobile-matches').onclick=openMatches;
-  window.aylloCommunity={aiReady:()=>aiAvailable,refreshBadge,openMatches,enhanceComposer,enhanceDetail,enhanceCorner,bindSafety,safetyButtons,values};
+  window.aylloCommunity={aiReady:()=>aiAvailable,refreshBadge,openMatches,openBlocks,enhanceComposer,enhanceDetail,enhanceCorner,bindSafety,safetyButtons,values};
 })();

@@ -75,7 +75,7 @@
   block.innerHTML='<label class="check-field"><input name="callOptIn" type="checkbox"'+checked(ok&&enabled)+(ok?'':' disabled')+'><span><b>Call me about matches for this need</b><small>Only one matching item can be reserved for this need. You can pause calls in Phone settings.</small></span></label>'+(!ok?'<p class="small-note">Verify a number and enable recipient calls in Phone settings to use this option.</p>':'');
   $('#request-error').before(block);
  }
- function enhanceCorner(){const host=$('#modal-content .corner-tabs');if(!host)return;const link=document.createElement('button');link.className='text-button corner-phone-link';link.textContent='Phone settings';link.onclick=openSettings;host.after(link)}
+ function enhanceCorner(){}
  async function enhanceManage(item){
   const anchor=$('#back-corner');if(!anchor)return;
   const section=document.createElement('div');section.className='voice-choice manage-phone-choice';

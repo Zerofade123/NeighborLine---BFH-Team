@@ -1,12 +1,160 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#914c39"><meta name="description" content="Give useful things a second home. Find free items, ask for what you need, and share with your neighbors."><title>Ayllo — A second home. A new connection.</title><link rel="stylesheet" href="styles.css"><script defer src="app.js"></script><script defer src="voice.js"></script><script defer src="community.js"></script><script defer src="request-assist.js"></script><script defer src="request-flow.js"></script></head><body>
-<div class="top-note">A good home for your things. A little kindness for your neighborhood. <span>♡</span></div>
-<header class="wrap site-header"><a class="brand" href="#"><span class="brand-symbol">a<span>♡</span></span>ayllo<span class="brand-period">.</span></a><nav aria-label="Main navigation"><a class="nav-active" href="#browse">Find something</a><a href="#how">How it works</a><button class="nav-link matches-nav" id="matches-button">My matches <span id="match-count" hidden>0</span></button><button class="nav-link" id="my-listings">My corner <span id="my-count">0</span></button></nav><div class="posting-actions" role="group" aria-label="Give or request an item"><button class="button primary" data-compose="offer">Give an item</button><button class="button outline" data-compose="request">Request an item</button></div></header>
-<main><section class="hero wrap"><div class="hero-copy"><div class="eyebrow"><span class="little-flower">✳</span> GOOD THINGS DESERVE ANOTHER CHAPTER</div><h1>A second home.<br>A new <em>connection.</em></h1><p>Post what your home needs, once.<br>We’ll keep matching furniture and household finds<br class="desktop-break"> in your inbox. A little less searching. A little more home.</p><div class="hero-actions"><button class="button primary" data-compose="offer">Give an item</button><button class="button outline" data-compose="request">Request an item</button></div><a class="text-button hero-browse-link" href="#browse">See what’s being shared</a><div class="hero-footnote"><span>♡</span> Always free to give. Always okay to ask.</div></div><div class="hero-visual"><img src="images/neighbors.jpg" alt="Friends sitting shoulder to shoulder with their arms around one another" fetchpriority="high"><div class="photo-caption">More than things. <em>People.</em></div><div class="photo-sticker"><span>✳</span><b>Someone’s extra.<br>Someone’s everything.</b></div></div></section>
-<section class="category-section wrap" aria-label="Browse by category"><div class="category-intro">What brings<br><b>you by?</b></div><div id="category-list" class="category-list"></div></section>
-<section id="browse" class="board wrap"><div class="board-heading"><div><div class="eyebrow">FROM ONE NEIGHBOR TO ANOTHER</div><h2>A little look around.</h2><p>Useful things. Thoughtful offers. A chance to help.</p></div><button class="location-button" id="location-button"><span data-icon="pin"></span><span id="location-label">All neighborhoods</span><span data-icon="chevron"></span></button></div><div class="board-controls"><div class="tabs" role="group" aria-label="Listing type"><button class="selected" data-tab="offer" aria-pressed="true">Free furniture & home</button><button data-tab="request" aria-pressed="false">Neighbors asking</button></div><div class="search-sort"><label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Try a chair, a desk, a lamp…" aria-label="Search listings"></label><label class="sort"><span class="sr-only">Sort listings</span><select id="sort"><option value="newest">Newest first</option><option value="az">A to Z</option></select><span data-icon="chevron"></span></label></div></div><div class="results-meta"><span id="result-count" aria-live="polite"></span><span>Real posts are shared · Example cards are clearly labeled</span></div><div id="cards" class="cards"></div><div id="empty" class="empty" hidden><span data-icon="box"></span><h3>There’s room for something good here.</h3><p>Try another category, or add the first listing on this device.</p><button class="button outline" data-compose="offer">Share an item</button></div><div class="board-bottom"><p>Have something that could make someone’s day?</p><button class="text-button" data-compose="offer">Give it a new home <span>+</span></button></div></section>
-<section class="need-banner wrap"><div><span class="eyebrow">YOUR NEED DOESN’T HAVE TO GET LOST</span><h2>Let the right thing find you.</h2><p>A small desk. A reading chair. A little comfort for your next chapter. Tell us once and find suitable posts in My matches.</p></div><button class="button primary" data-compose="request">Create my need</button></section>
-<section id="how" class="how wrap"><div class="section-label">A SMALL GESTURE. A SIMPLE PROCESS.</div><h2>Just neighbors, <em>being neighbors.</em></h2><div class="how-grid"><article><span data-icon="camera"></span><h3>Start with what you need.</h3><p>Post a need with your neighborhood and useful details. Or share an item with a real photo and an honest description.</p></article><article><span data-icon="heart"></span><h3>A useful match, with a reason.</h3><p>We keep suitable items in your match inbox. See why each fits, then send an interest request when you are ready.</p></article><article><span data-icon="bag"></span><h3>Make a plan. Pass it on.</h3><p>Accept a request and reserve the item. After the handoff, mark it given to remove it from the public board.</p></article></div><div class="prototype-note"><b>A work in progress, made for people.</b> Photo listings and item status are shared across visitors. Sign in to post or request. Accepted neighbors can share a private pickup plan. In-app matches are live. Phone calls and texts are off.</div></section>
-<section class="closing"><div class="wrap closing-inner"><div><span class="eyebrow">IT DOESN’T HAVE TO BE A BIG THING.</span><h2>It just has to start <em>with someone.</em></h2></div><button class="button light" data-compose="offer">I have something to give <span>♡</span></button></div></section></main>
-<footer class="wrap"><div><a class="brand" href="#">ayllo<span class="brand-period">.</span></a><p>A second life for things. A little more life between us.</p></div><div class="footer-links"><button id="listen" class="text-button"><span data-icon="volume"></span> Listen to the idea</button><button id="phone-settings" class="text-button">Phone introductions</button><button id="phone-demo" class="text-button">Try a simulated call</button><button id="about" class="text-button">About this prototype</button><button class="text-button" id="mobile-matches">My matches</button><button class="text-button mobile-corner" id="mobile-corner">My corner</button><span>Example photography: Unsplash</span></div></footer>
-<dialog id="modal"><div class="dialog-header"><span class="eyebrow" id="dialog-label">YOUR NEIGHBORHOOD STARTS WITH YOU</span><button id="close-modal" class="icon-button" aria-label="Close dialog">×</button></div><div id="modal-content"></div></dialog><div id="toast" class="toast" role="status"></div></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d5b43">
+<meta name="description" content="Give useful things a second home. Find free furniture, ask for what you need once, and share with your neighbors.">
+<title>Ayllo: free furniture, neighbor to neighbor</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.js"></script>
+<script defer src="voice.js"></script>
+<script defer src="community.js"></script>
+<script defer src="request-assist.js"></script>
+<script defer src="request-flow.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#browse">Skip to the board</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="Ayllo home"><span class="brand-mark" aria-hidden="true">a</span>ayllo</a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="#browse">Browse</a>
+      <a href="#how">How it works</a>
+    </nav>
+    <div class="header-tools">
+      <button class="nav-pill" id="matches-button"><span data-icon="bell"></span><span class="nav-pill-label">Matches</span><span class="count-badge" data-match-count hidden>0</span></button>
+      <button class="nav-pill" id="my-listings"><span class="avatar" id="account-initial" hidden></span><span data-icon="user" id="account-icon"></span><span class="nav-pill-label" id="account-label">My corner</span><span class="count-badge quiet" id="my-count" hidden>0</span></button>
+      <a class="nav-pill signin-link" id="signin-link" href="/signin-with-chatgpt?return_to=%2F" target="_top" hidden>Sign in</a>
+      <div class="posting-actions" role="group" aria-label="Give or ask for an item">
+        <button class="button outline" data-compose="request">Ask</button>
+        <button class="button primary" data-compose="offer"><span data-icon="plus"></span>Give an item</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <p class="kicker">Free furniture, neighbor to neighbor</p>
+      <h1>Give it a second home.</h1>
+      <p class="lead">Pass on what you no longer use. Ask for what you need once, and Ayllo keeps the matching items in your inbox.</p>
+      <div class="doors">
+        <button class="door door-give" data-compose="offer">
+          <span class="door-icon" data-icon="camera"></span>
+          <span class="door-text"><b>Give an item</b><small>Add a photo and a few details.</small></span>
+          <span class="door-arrow" data-icon="arrow"></span>
+        </button>
+        <button class="door door-ask" data-compose="request">
+          <span class="door-icon" data-icon="search"></span>
+          <span class="door-text"><b>Ask for an item</b><small>Describe it once. Matches come to you.</small></span>
+          <span class="door-arrow" data-icon="arrow"></span>
+        </button>
+      </div>
+      <ul class="hero-points">
+        <li><span data-icon="check"></span>Always free</li>
+        <li><span data-icon="check"></span>No phone number needed</li>
+        <li><span data-icon="check"></span>Pickup details stay private</li>
+      </ul>
+    </div>
+    <div class="hero-visual" aria-hidden="true">
+      <img class="hero-photo" src="images/sofa.jpg" alt="" fetchpriority="high">
+      <div class="hero-match">
+        <img src="images/chair.jpg" alt="">
+        <div>
+          <span class="hero-match-label">New match</span>
+          <b>Grey reading chair</b>
+          <small>Fits your need: a study chair in Maplewood</small>
+        </div>
+      </div>
+      <span class="hero-tag">Illustration</span>
+    </div>
+  </section>
+
+  <section id="browse" class="board wrap">
+    <div class="board-heading">
+      <div>
+        <h2>On the board</h2>
+        <p id="result-count" aria-live="polite"></p>
+      </div>
+      <div class="tabs" role="group" aria-label="Listing type">
+        <button class="selected" data-tab="offer" aria-pressed="true">Items to pick up</button>
+        <button data-tab="request" aria-pressed="false">Neighbors asking</button>
+      </div>
+    </div>
+    <div class="board-controls">
+      <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Search a chair, a desk, a lamp" aria-label="Search listings"></label>
+      <label class="select-chip"><span data-icon="pin"></span><span class="sr-only">Neighborhood</span><select id="area-filter"><option value="">All neighborhoods</option></select></label>
+      <label class="select-chip"><span data-icon="sort"></span><span class="sr-only">Sort listings</span><select id="sort"><option value="newest">Newest first</option><option value="az">A to Z</option></select></label>
+    </div>
+    <div id="cards" class="cards"></div>
+    <div id="empty" class="empty" hidden>
+      <span data-icon="box"></span>
+      <h3>Nothing here yet.</h3>
+      <p>Try another search or neighborhood, or be the first to post.</p>
+      <button class="button primary" data-compose="offer">Give an item</button>
+    </div>
+    <p class="board-note">Cards marked Example are illustrations. They are not real items or real people.</p>
+  </section>
+
+  <section id="how" class="how wrap">
+    <div class="how-heading">
+      <h2>How it works</h2>
+      <p>Three steps. No searching every day, no public phone numbers.</p>
+    </div>
+    <ol class="how-grid">
+      <li><span class="step-number">1</span><h3>Post it once</h3><p>Give an item with a real photo, or describe what you need with your neighborhood.</p></li>
+      <li><span class="step-number">2</span><h3>Get matched</h3><p>Suitable items land in your match inbox, each with the reason it fits. Send a request when you are ready.</p></li>
+      <li><span class="step-number">3</span><h3>Meet and pass it on</h3><p>The giver picks one neighbor, you agree on a private pickup plan, and the item leaves the board.</p></li>
+    </ol>
+    <div class="need-banner">
+      <div>
+        <h2>Looking for something specific?</h2>
+        <p>Tell us once. We keep checking new posts and put suitable ones in your matches.</p>
+      </div>
+      <button class="button accent" data-compose="request">Post what I need<span data-icon="arrow"></span></button>
+    </div>
+    <p class="prototype-note"><b>Prototype.</b> Listings, requests, matches, reservations and private pickup plans are live. Phone calls, texts and AI suggestions are switched off.</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div>
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">a</span>ayllo</a>
+      <p>A second life for things. A little more life between neighbors.</p>
+    </div>
+    <div class="footer-links">
+      <button id="listen" class="text-button"><span data-icon="volume"></span> Listen to the idea</button>
+      <button id="about" class="text-button">About this prototype</button>
+      <button id="phone-settings" class="text-button">Phone introductions</button>
+      <button id="phone-demo" class="text-button">Try a simulated call</button>
+      <span>Example photography: Unsplash</span>
+    </div>
+  </div>
+</footer>
+
+<nav class="tabbar" aria-label="Quick navigation">
+  <a href="#browse"><span data-icon="grid"></span>Browse</a>
+  <button id="mobile-matches"><span data-icon="bell"></span>Matches<span class="count-badge" data-match-count hidden>0</span></button>
+  <button id="post-chooser" class="tabbar-post" aria-label="Post: give or ask for an item"><span data-icon="plus"></span></button>
+  <button id="mobile-corner"><span data-icon="user"></span>My corner</button>
+  <a href="#how"><span data-icon="info"></span>How</a>
+</nav>
+
+<dialog id="modal" aria-labelledby="dialog-label">
+  <div class="dialog-header">
+    <span class="dialog-label" id="dialog-label">Ayllo</span>
+    <button id="close-modal" class="icon-button" aria-label="Close dialog"><span data-icon="close"></span></button>
+  </div>
+  <div id="modal-content"></div>
+</dialog>
+<div id="toast" class="toast" role="status"></div>
+</body>
+</html>
