@@ -1,0 +1,122 @@
+/* Shared styles of the P5 pages under /me. Tokens only. */
+
+.header {
+  margin-bottom: var(--space-2);
+}
+
+.nav {
+  margin-bottom: var(--space-4);
+}
+
+/* Loading */
+.skeletonHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.skeletonList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.skeletonRow {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius);
+}
+
+.skeletonThumb {
+  flex: none;
+  width: var(--space-10);
+}
+
+.skeletonLines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Lists */
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+
+@media (min-width: 1024px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.stack > section {
+  margin-bottom: 0;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.small {
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+}
+
+/* The small success moment when an item is given */
+.success {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.successMark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  color: var(--color-on-primary);
+  animation: pop var(--duration-slow) var(--ease-out) both;
+}
+
+.successRing {
+  animation: ring calc(var(--duration-slow) * 3) var(--ease-out) both;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes ring {
+  from {
+    box-shadow: 0 0 0 0 var(--color-success-soft);
+  }
+  to {
+    box-shadow: 0 0 0 var(--space-2) transparent;
+  }
+}
