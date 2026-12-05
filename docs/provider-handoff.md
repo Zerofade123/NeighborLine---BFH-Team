@@ -4,11 +4,13 @@ The app, backend adapters and fallback behavior are implemented. This repository
 
 ## Environments
 
-For the existing public Site, store values in **Sites encrypted runtime environment variables**, not GitHub Actions, frontend files or `.openai/hosting.json`. Runtime changes require redeploying a saved version to apply the new environment revision. The Site project ID is already in `.openai/hosting.json`; preserve it and its public URL. Local development reads ignored `.dev.vars` in the checkout root. `.env.example` documents names only.
+Store values in the **Vercel project's environment variables** (see [Deploy on Vercel](deploy-vercel.md)), not in GitHub Actions or frontend files. A change takes effect on the next deployment. Local development reads the ignored `.env.local` in the checkout root. `.env.example` documents names only.
 
 The browser uses only same-origin API routes. It never receives an API key or Twilio token. Keep real values out of screenshots, issue comments and terminal command arguments.
 
 ## Optional AI details
+
+> The AI layer no longer depends on one provider. [AI providers](ai-providers.md) is the current reference for the variables (`AI_PROVIDER`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `AI_MODEL`, `AI_ENABLED`) and for how a request is sent. The notes below describe the earlier OpenAI-only setup, whose variable names are still honored.
 
 | Variable | Value |
 | --- | --- |
@@ -31,9 +33,9 @@ Calls must remain test-only until queue recovery and operational quiet hours are
 ## Handoff checks
 
 - Preserve the phone encryption key; replacing it requires migrating encrypted numbers.
-- Keep `.dev.vars`, `.env` and runtime credentials ignored. Never copy live settings into `.env.example`.
-- Run the local tests before publishing: `npm run check`, `npx tsc --noEmit`, `npm run test:community`, `npm run test:voice`, and both Python local integration suites.
-- Build with the maintained Sites helper and deploy the exact saved source version. Do not edit applied migrations.
+- Keep `.env.local`, `.env` and runtime credentials ignored. Never copy live settings into `.env.example`.
+- Run the local tests before publishing: `npm run check`, `npx tsc --noEmit`, `npm run test:community`, `npm run test:voice`, `npm run test:platform`, and `npm run test:integration`.
+- Deploy through Vercel from the reviewed commit. Do not edit applied migrations; add a new file in `supabase/migrations/`.
 - Confirm ordinary browsing and matching work with every external provider disabled.
 
 References: [OpenAI vision](https://developers.openai.com/api/docs/guides/images-vision), [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [Twilio Verify](https://www.twilio.com/docs/verify/api).

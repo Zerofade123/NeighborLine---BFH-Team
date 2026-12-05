@@ -70,6 +70,7 @@ npx tsc --noEmit           # TypeScript
 npm run test:community     # matching, alerts, blocking, AI fallbacks
 npm run test:voice         # phone introductions with fake providers
 npm run test:platform      # database adapter, photo storage, sign-in endpoints
+npm run test:ai            # AI provider adapters with fake providers
 npm run test:request       # request flow and dictation lifecycle
 npm run test:integration   # builds, boots a local server, runs the three Python HTTP suites
 ```

@@ -2,25 +2,25 @@
 
 ## Current status
 
-The backend uses environment-selected Verify services; it does not require a service named Ayllo. A built-in trial service uses the same send/check endpoints. The supplied configuration is stored as encrypted Site runtime secrets, but a read-only service lookup returned **HTTP 401 / Twilio error 20003**. Verification therefore remains disabled until a correct Account SID/Auth Token combination is supplied. This check sent no SMS and consumed no successful verification.
+The backend uses environment-selected Verify services; it does not require a service named Ayllo. A built-in trial service uses the same send/check endpoints. The configuration supplied at the time was checked on the previous hosting, where a read-only service lookup returned **HTTP 401 / Twilio error 20003**. Verification therefore remains disabled until a correct Account SID/Auth Token combination is supplied. This check sent no SMS and consumed no successful verification.
 
-The Auth Token must be copied completely from the same Twilio account as the Service SID. Replace or rotate a token shared in chat using Twilio's dashboard, and update the encrypted runtime value. Do not commit it or paste it into another public channel. An ignored `.dev.vars` file in this checkout provides a private local place to enter the corrected value for deployment.
+The Auth Token must be copied completely from the same Twilio account as the Service SID. Replace or rotate a token shared in chat using Twilio's dashboard, and update the value in the Vercel project settings. Do not commit it or paste it into another public channel. The ignored `.env.local` file in this checkout is the private local place for it.
 
 ## Exact settings
 
 | Variable | Where and purpose |
 | --- | --- |
-| `TWILIO_ACCOUNT_SID` | Encrypted Site runtime secret; backend Basic authentication username |
-| `TWILIO_AUTH_TOKEN` | Encrypted Site runtime secret; backend Basic authentication password |
-| `TWILIO_VERIFY_SERVICE_SID` | Encrypted Site runtime secret; trial service now, replacement service after upgrade |
-| `PHONE_ENCRYPTION_KEY` | Stable, base64 32-byte server secret; generated for this Site; preserve it |
+| `TWILIO_ACCOUNT_SID` | Vercel environment variable (Sensitive); backend Basic authentication username |
+| `TWILIO_AUTH_TOKEN` | Vercel environment variable (Sensitive); backend Basic authentication password |
+| `TWILIO_VERIFY_SERVICE_SID` | Vercel environment variable (Sensitive); trial service now, replacement service after upgrade |
+| `PHONE_ENCRYPTION_KEY` | Stable, base64 32-byte server secret; preserve it |
 | `VOICE_TEST_NUMBERS` | Private comma-separated E.164 allowlist; configured for the team's two approved phones |
 | `VOICE_MODE` | `test` |
 | `TWILIO_TRIAL_MODE` | `true` while using the trial service |
 | `VOICE_VERIFICATION_ENABLED` | `false` until valid credentials are confirmed, then `true` to allow user-triggered tests |
 | `VOICE_CALLS_ENABLED` | **`false`**; SMS verification does not need or enable calls |
 
-A local `.dev.vars` can contain the same variables. It is read only by the local Worker. Setting a value there does **not** automatically update the hosted Site. After changing hosted runtime variables, redeploy the saved version to apply them.
+A local `.env.local` can contain the same variables. It is read only by the local server. Setting a value there does **not** update the deployed app. After changing variables in the Vercel project settings, redeploy to apply them.
 
 ## Backend flow
 

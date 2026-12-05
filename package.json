@@ -16,6 +16,7 @@
     "test:voice": "node --experimental-strip-types --test tests/voice.test.ts",
     "test:community": "node --experimental-strip-types --test tests/community.test.ts",
     "test:platform": "node --experimental-strip-types --test tests/platform.test.ts",
+    "test:ai": "node --experimental-strip-types --test tests/ai.test.ts",
     "test:request": "node --test tests/request-assist.test.mjs tests/request-flow.test.mjs",
     "test:integration": "node scripts/test-integration.mjs",
     "seed": "node scripts/seed.mjs"

@@ -1,12 +1,15 @@
 
 /**
  * Run explicitly after configuring a Vapi account. This creates/updates an assistant;
- * it does not place calls. Keep all values in local environment or Site secrets.
+ * it does not place calls. Keep all values in .env.local or the Vercel project settings.
+ * VOICE_PUBLIC_URL falls back to APP_URL, like the app does.
  */
-const required=["VAPI_API_KEY","VAPI_SERVER_CREDENTIAL_ID","VOICE_PUBLIC_URL"];
+const required=["VAPI_API_KEY","VAPI_SERVER_CREDENTIAL_ID"];
 for(const name of required)if(!process.env[name])throw new Error("Set "+name+" before configuring the voice assistant.");
-const url=new URL(process.env.VOICE_PUBLIC_URL);
-if(url.protocol!=="https:")throw new Error("Use the deployed HTTPS Site origin.");
+const origin=process.env.VOICE_PUBLIC_URL||process.env.APP_URL;
+if(!origin)throw new Error("Set APP_URL (or VOICE_PUBLIC_URL) before configuring the voice assistant.");
+const url=new URL(origin);
+if(url.protocol!=="https:")throw new Error("Use the deployed HTTPS origin of the app.");
 const instructions=[
  "You are Ayllo's automated phone assistant. Introduce yourself as an automated assistant, never as a human.",
  "Your only task is to describe one matching donated item and ask whether this recipient wants a connection to its giver.",

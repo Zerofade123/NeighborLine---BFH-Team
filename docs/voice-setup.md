@@ -7,7 +7,7 @@ The integration is implemented, but real calls and verification texts are OFF un
 
 - The browser provides private phone preferences, verification forms, explicit item/need opt-ins, introduction history, and a simulated call.
 - The TypeScript API stores encrypted phone profiles and validates account ownership.
-- D1 stores opt-ins, job states, call attempts, and temporary matching holds. R2 remains for item photographs.
+- Postgres (Supabase) stores opt-ins, job states, call attempts, and temporary matching holds.
 - Vapi provides the AI voice conversation and server-controlled phone transfer.
 - Twilio Verify confirms phone ownership via SMS. An outbound-capable number imported into Vapi supplies telephone service.
 
@@ -19,7 +19,7 @@ Only item offers with per-item auto-introduction consent, and open needs with pe
 
 One atomic database claim gives a call job a four-minute hold. Competing call jobs and manual approvals cannot consume the held item or need. One recipient and one giver are contacted through at most one active introduction at a time. Temporary holds are separate from a reservation.
 
-An explicit, clearly affirmative recipient response is required before reserving both the item and need in a D1 transaction. The backend chooses the giver's verified number; the model cannot supply arbitrary destinations. Withdrawn or fulfilled needs, revoked consent, expired holds and repeated callbacks cannot create another reservation or transfer.
+An explicit, clearly affirmative recipient response is required before reserving both the item and need in one database transaction. The backend chooses the giver's verified number; the model cannot supply arbitrary destinations. Withdrawn or fulfilled needs, revoked consent, expired holds and repeated callbacks cannot create another reservation or transfer.
 
 Declining applies to that item/need pair; it does not close the need. The next eligible recipient is considered for the item. There is a 15-minute recipient cooldown and a maximum of five recent introduction jobs per day. Failed/no-answer jobs may receive one explicit participant-requested retry, up to two call attempts total. An uncertain outbound API result is never automatically retried because the provider may already have accepted the first call.
 
@@ -27,18 +27,18 @@ Call completion or a successful transfer-control response is NOT proof the giver
 
 ## Durable work and recovery
 
-Publishing an offer or need, changing a relevant setting, and receiving a call callback trigger a bounded background dispatch in the Worker. Queue entries and holds are durable D1 rows. Decline and terminal callbacks can advance the next match without a browser staying open.
+Publishing an offer or need, changing a relevant setting, and receiving a call callback trigger a bounded background dispatch that runs right after the response is sent (Next.js `after()`). Queue entries and holds are durable database rows. Decline and terminal callbacks can advance the next match without a browser staying open.
 
-The current Sites deployment has no independently configured periodic scheduler. A queued job held by a cooldown resumes on the next relevant app mutation/callback. Expired holds stop blocking public availability and manual approvals by timestamp even before a cleanup pass. Cleanup and best-effort provider cancellation happen on the next dispatch. A production rollout should add periodic queue recovery using the hosting platform's supported scheduler; the Worker code alone does not provision one.
+The deployment has no independently configured periodic scheduler. A queued job held by a cooldown resumes on the next relevant app mutation/callback. Expired holds stop blocking public availability and manual approvals by timestamp even before a cleanup pass. Cleanup and best-effort provider cancellation happen on the next dispatch. A production rollout should add periodic queue recovery, for example a Vercel Cron Job; the app alone does not provision one.
 
 ## Server configuration
 
-Use encrypted Site runtime secrets for credentials. For local development, use ignored .dev.vars. Never put credentials in frontend files or commit them to GitHub. .env.example lists the names without real values.
+Set credentials as environment variables in the Vercel project settings (mark them Sensitive) and redeploy after a change. For local development, use the ignored `.env.local`. Never put credentials in frontend files or commit them to GitHub. .env.example lists the names without real values.
 
 - VOICE_CALLS_ENABLED: false until approved test calls pass.
 - VOICE_VERIFICATION_ENABLED: false until agreed verification tests are ready.
 - VOICE_MODE: test initially; live only after testing and explicit operational approval.
-- VOICE_PUBLIC_URL: exact deployed HTTPS origin.
+- VOICE_PUBLIC_URL: exact deployed HTTPS origin. Optional: when empty, APP_URL is used. The Vapi webhook is this origin followed by `/api/voice/webhook`.
 - VOICE_TEST_NUMBERS: comma-separated, explicitly agreed E.164 test numbers, including giver and recipient.
 - VOICE_TRUST_TEST_NUMBERS: demo only. When true, in test mode, and while Twilio Verify is not configured, the allowlisted test numbers are accepted without a text message (Twilio trial accounts cannot create a Verify service). Any other number is refused, calls stay paused until the person enables them, and live mode always requires SMS verification.
 - PHONE_ENCRYPTION_KEY: base64-encoded 32-byte AES key. Keep a secure backup; changing it without migrating encrypted data makes existing phone numbers unreadable.
@@ -53,17 +53,15 @@ Create a Vapi Custom Credential of type Bearer Token. Its Authorization header m
 
 After setting the local environment values, explicitly run:
 
-    node --env-file=.dev.vars scripts/configure-voice.mjs
+    node --env-file=.env.local scripts/configure-voice.mjs
 
 This creates or updates a saved assistant and prints its assistant ID; it places no calls. Do not run it without intending to configure that provider account. It configures one guarded decision function and an end-call tool, not a free-form transfer tool. Live call control is authenticated; call recording is disabled in the saved configuration. Vapi may retain provider-side operational records according to its account settings; Ayllo does not persist call audio or conversation transcripts in its database.
 
-Configure the printed assistant ID as a Site secret. Confirm the outgoing number, webhook bearer credential, voice/model settings and available provider balance in the dashboard. Keep application switches off until the team agrees on the test numbers and is ready to run a real verification/call test.
+Set the printed assistant ID as `VAPI_ASSISTANT_ID` in the Vercel project settings and redeploy. Confirm the outgoing number, webhook bearer credential, voice/model settings and available provider balance in the dashboard. Keep application switches off until the team agrees on the test numbers and is ready to run a real verification/call test.
 
 ## Local database and checks
 
-Apply the new migration once after building:
-
-    node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_sad_molten_man.sql
+The local database (PGlite) applies `supabase/migrations/` by itself; there is nothing to run by hand.
 
 Run:
 
@@ -72,7 +70,7 @@ Run:
     npm run test:voice
     npm run build
 
-The voice tests use fake telephony/verification providers and an isolated in-memory SQLite database. They do not send SMS or place calls. The existing Python status-flow suite runs only against a local built Worker and continues to verify manual reservations and duplicate-fulfillment protection.
+The voice tests use fake telephony/verification providers and an isolated in-memory Postgres (PGlite). They do not send SMS or place calls. `npm run test:integration` runs the Python suites against a local server only and continues to verify manual reservations and duplicate-fulfillment protection.
 
 ## Remaining live acceptance tests
 
