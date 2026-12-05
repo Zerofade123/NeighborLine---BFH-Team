@@ -34,7 +34,10 @@ function attributes(row:MatchRecord):Attributes|null {
 }
 function inferred(row:MatchRecord){
   const words=new Set(normalize(row.title+" "+row.description).split(" "));
-  const type=Object.entries(groups).find(([,aliases])=>aliases.some(x=>words.has(x)))?.[0]||"";
+  const typeIn=(text:string)=>{const tokens=new Set(normalize(text).split(" "));return Object.entries(groups).find(([,aliases])=>aliases.some(alias=>tokens.has(alias)))?.[0]||"";};
+  // Identify the item named in the title before reading incidental details such
+  // as "call my phone" or "use it beside my desk" in the description.
+  const type=typeIn(String(row.title||""))||typeIn(String(row.description||""));
   return {objectType:type,size:words.has("small")||words.has("compact")?"small":words.has("large")||words.has("oversized")?"large":"",color:"",material:"",condition:""};
 }
 export function relevance(item:MatchRecord,need:MatchRecord){

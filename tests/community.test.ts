@@ -156,6 +156,14 @@ test('any item can be matched, across categories, and phones never match chairs'
   assert.ok(relevance(phone,{...need,title:'Looking for a phone',description:'Any phone that works',category:'other'}));
   assert.equal(relevance(phone,need),null);
 });
+
+test('item titles take precedence over incidental phone or furniture words in descriptions',()=>{
+ const book={...item,title:'Economics textbook',description:'A book for class. We can discuss pickup by phone.',category:'books'};
+ const bookNeed={...need,title:'Economics textbook',description:'Please call my phone about pickup.',category:'books'};
+ assert.ok(relevance(book,bookNeed));
+ assert.equal(relevance({...book,title:'A phone',description:'Can be used to read an economics textbook.'},bookNeed),null);
+ assert.ok(relevance({...item,title:'A study chair',description:'Fits beside a desk.'},{...need,title:'A chair',description:'For a desk in my room.'}));
+});
 test('the travel radius from My area widens matches only for neighborhoods Ayllo can place',()=>{
   const harlem={...need,area:'Harlem'},nearby={...item,area:'East Harlem'},far={...item,area:'Bay Ridge'};
   assert.equal(placeKey('Harlem, Manhattan'),'harlem');assert.equal(placeKey('Bed-Stuy'),'bed stuy');assert.equal(placeKey('Downtown Brooklyn'),'downtown brooklyn');
