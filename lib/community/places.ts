@@ -29,13 +29,36 @@ const places:Record<string,[number,number]>={
   "riverdale":[40.9006,-73.9065],"parkchester":[40.8382,-73.8608],"soundview":[40.8251,-73.8689],
   "pelham bay":[40.8510,-73.8303],"co op city":[40.8739,-73.8294],
   "st george":[40.6437,-74.0736],"stapleton":[40.6268,-74.0776],"new brighton":[40.6404,-74.0934],
-  "port richmond":[40.6355,-74.1254],"great kills":[40.5543,-74.1563],"tottenville":[40.5121,-74.2405]
+  "port richmond":[40.6355,-74.1254],"great kills":[40.5543,-74.1563],"tottenville":[40.5121,-74.2405],
+  // CUNY campuses (approximate). Students can use their campus as "My area" and meet in its public spaces.
+  "bmcc":[40.7187,-74.0118],"hunter college":[40.7685,-73.9647],"city college":[40.8200,-73.9493],
+  "baruch college":[40.7402,-73.9834],"john jay college":[40.7705,-73.9886],"cuny graduate center":[40.7486,-73.9840],
+  "guttman community college":[40.7525,-73.9836],"city tech":[40.6955,-73.9874],"brooklyn college":[40.6311,-73.9524],
+  "medgar evers college":[40.6665,-73.9571],"kingsborough community college":[40.5784,-73.9343],
+  "queens college":[40.7366,-73.8170],"york college":[40.7010,-73.7960],"laguardia community college":[40.7440,-73.9350],
+  "queensborough community college":[40.7537,-73.7579],"lehman college":[40.8730,-73.8946],
+  "hostos community college":[40.8180,-73.9270],"bronx community college":[40.8576,-73.9133],
+  "college of staten island":[40.6018,-74.1485]
 };
+// Common ways students write their campus.
+const aliases:Record<string,string>={
+  "borough of manhattan community college":"bmcc","bmcc cuny":"bmcc","hunter":"hunter college","ccny":"city college",
+  "city college of new york":"city college","baruch":"baruch college","john jay":"john jay college","graduate center":"cuny graduate center",
+  "guttman":"guttman community college","new york city college of technology":"city tech","citytech":"city tech",
+  "brooklyn college cuny":"brooklyn college","medgar evers":"medgar evers college","kingsborough":"kingsborough community college",
+  "kbcc":"kingsborough community college","queens college cuny":"queens college","york":"york college","laguardia":"laguardia community college",
+  "lagcc":"laguardia community college","queensborough":"queensborough community college","qcc":"queensborough community college",
+  "lehman":"lehman college","hostos":"hostos community college","bronx community":"bronx community college","bcc":"bronx community college",
+  "csi":"college of staten island"
+};
+export const cunyCampuses=["bmcc","hunter college","city college","baruch college","john jay college","cuny graduate center","guttman community college","city tech","brooklyn college","medgar evers college","kingsborough community college","queens college","york college","laguardia community college","queensborough community college","lehman college","hostos community college","bronx community college","college of staten island"];
 export function placeKey(value:string){
   const key=String(value||"").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\bsaint\b/g,"st").replace(/^the /,"").replace(/\s+/g," ").trim();
   if(places[key])return key;
+  if(aliases[key])return aliases[key];
   // "Harlem, Manhattan" or "Astoria NY" still find the neighborhood.
-  return key.replace(/( (nyc|ny|new york|manhattan|brooklyn|queens|the bronx|bronx|staten island))+$/,"").trim();
+  const short=key.replace(/( (nyc|ny|new york|manhattan|brooklyn|queens|the bronx|bronx|staten island|cuny))+$/,"").trim();
+  return aliases[short]||short;
 }
 export const knownPlaces=Object.keys(places).filter(k=>k!=="bed stuy");
 export function milesBetween(a:string,b:string):number|null{

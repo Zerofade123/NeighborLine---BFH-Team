@@ -187,3 +187,23 @@ test('the conversation sends its history and keeps the profile neighborhood even
   assert.deepEqual(JSON.parse(captured.input).history,history);assert.ok(captured.instructions.includes('change their mind'));
   assert.equal(reply?.fields.item,'a phone');assert.equal(reply?.fields.area,'Harlem');
 });
+
+test("CUNY campuses work as an area, with common spellings", async () => {
+  const { milesBetween, placeKey } = await import("../lib/community/places.ts");
+  assert.equal(placeKey("Borough of Manhattan Community College"), "bmcc");
+  assert.equal(placeKey("Hunter"), "hunter college");
+  assert.equal(milesBetween("BMCC", "Borough of Manhattan Community College"), 0);
+  const near = milesBetween("BMCC", "Tribeca");
+  assert.ok(near !== null && near < 1);
+});
+
+test("a textbook request matches a textbook on the same campus, food matches groceries", () => {
+  const offer = (title: string, description: string, area: string) => ({ kind: "offer", status: "available", owner_id: "giver", title, description, area, condition: "Good" } as any);
+  const ask = (title: string, description: string, area: string, radius: number) => ({ status: "open", user_id: "student", title, description, area, radius } as any);
+  const book = relevance(offer("Calculus textbook", "Stewart 8th edition", "Hunter College"), ask("Need a calculus book", "for MAT 201", "hunter", 0));
+  assert.ok(book && book.reason.includes("same campus"), JSON.stringify(book));
+  assert.equal(book?.label, "Strong match");
+  const food = relevance(offer("Sealed pantry box", "rice, pasta and canned beans", "BMCC"), ask("Groceries for the week", "any food helps", "Tribeca", 1));
+  assert.ok(food, "food should match groceries within 1 mi");
+  assert.equal(relevance(offer("Graphing calculator", "TI-84", "BMCC"), ask("Need food", "groceries", "BMCC", 0)), null);
+});
