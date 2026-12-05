@@ -1,0 +1,50 @@
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: var(--color-sunken);
+  border-radius: var(--radius);
+}
+
+.r4x5 {
+  aspect-ratio: 4 / 5;
+}
+
+.r1x1 {
+  aspect-ratio: 1 / 1;
+}
+
+.r4x3 {
+  aspect-ratio: 4 / 3;
+}
+
+.r16x9 {
+  aspect-ratio: 16 / 9;
+}
+
+.image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A hairline over the photo keeps pale photos from bleeding into the page. */
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--color-photo-wash);
+  pointer-events: none;
+}
+
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-muted);
+}

@@ -1,0 +1,42 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-target);
+  color: var(--color-ink);
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+
+.mark {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+.neighbor {
+  fill: var(--color-primary);
+}
+
+.gift {
+  fill: var(--color-accent);
+  stroke: var(--color-bg);
+  stroke-width: 2;
+}
+
+.word {
+  font-family: var(--font-display);
+  font-size: var(--text-20);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  letter-spacing: var(--tracking-title);
+}
+
+.lg .mark {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.lg .word {
+  font-size: var(--text-32);
+}

@@ -1,0 +1,130 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--control-xs);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  line-height: var(--leading-caption);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.primary {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-soft);
+}
+
+.accent {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.editing {
+  padding: 0 var(--space-1) 0 calc(var(--space-1) + var(--space-half));
+  gap: var(--space-half);
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+}
+
+.static,
+.edit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-width: 0;
+  min-height: var(--control-xs);
+  padding: 0 calc(var(--space-1) + var(--space-half));
+}
+
+.edit {
+  position: relative;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-full);
+  font-size: inherit;
+  text-align: left;
+}
+
+/* 44 px touch area for the 36 px chip. */
+.edit::after,
+.remove::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.chip:has(.edit:hover) {
+  border-color: var(--color-primary);
+}
+
+.label {
+  flex: none;
+  color: var(--color-muted);
+  font-weight: var(--weight-medium);
+}
+
+.label::after {
+  content: ":";
+}
+
+.value {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pencil {
+  color: var(--color-muted);
+}
+
+.input {
+  min-width: 0;
+  max-width: 100%;
+  height: calc(var(--control-xs) - 2px);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: var(--text-16);
+  font-weight: var(--weight-semibold);
+}
+
+.input:focus-visible {
+  outline: none;
+}
+
+.chip:has(.input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.remove {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--control-xs) - var(--space-1));
+  height: calc(var(--control-xs) - var(--space-1));
+  margin: 0 var(--space-half) 0 calc(var(--space-1) * -1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-full);
+  color: var(--color-muted);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.remove::after {
+  inset: -8px;
+}
+
+.remove:hover {
+  background: var(--color-sunken);
+  color: var(--color-ink);
+}

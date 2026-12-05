@@ -1,0 +1,43 @@
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--radius-full);
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  user-select: none;
+}
+
+.sm {
+  width: var(--space-3);
+  height: var(--space-3);
+  font-size: var(--text-13);
+}
+
+.md {
+  width: var(--space-4);
+  height: var(--space-4);
+  font-size: var(--text-16);
+}
+
+.lg {
+  width: var(--space-6);
+  height: var(--space-6);
+  font-size: var(--text-20);
+}
+
+.neutral {
+  background: var(--color-sunken);
+  color: var(--color-ink);
+}
+
+.primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.accent {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
