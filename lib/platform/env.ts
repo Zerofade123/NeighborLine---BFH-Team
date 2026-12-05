@@ -21,6 +21,7 @@ export interface Env {
   AI_MATCHING_ENABLED?: string;
   AI_MATCHING_MODEL?: string;
   // Phone calls and verification (see docs/voice-setup.md)
+  CRON_SECRET?: string;
   VOICE_CALLS_ENABLED?: string;
   VOICE_VERIFICATION_ENABLED?: string;
   VOICE_MODE?: string;

@@ -54,5 +54,5 @@ export function retryCall(jobId: string): Promise<Ok> {
 /** True when the person can turn on calls for a need (role "recipient") or an item (role "giver"). */
 export function canUseCalls(result: PhoneProfileResult | null | undefined, role: "giver" | "recipient"): boolean {
   const profile = result?.profile;
-  return !!profile?.verified && !profile.paused && (role === "giver" ? profile.giverConsent : profile.recipientConsent);
+  return !!result?.config.enabled && !!profile?.verified && !profile.paused && (role === "giver" ? profile.giverConsent : profile.recipientConsent);
 }

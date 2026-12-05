@@ -470,6 +470,11 @@ export function GiveForm() {
               checked={form.callOptIn}
               onChange={(event) => change({ callOptIn: event.target.checked })}
             />
+          ) : phone.data ? (
+            <Notice tone="info" title="Phone introductions are optional">
+              {phone.data.config.enabled ? "Verify your number and enable giver connections in Settings. You can turn them on for this item later in My activity." : phone.data.config.message}
+              <Button variant="quiet" size="sm" href={routes.settings}>Phone settings</Button>
+            </Notice>
           ) : null}
         </div>
       </Section>

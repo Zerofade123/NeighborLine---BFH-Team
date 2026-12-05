@@ -18,6 +18,7 @@ export class VoiceService {
  async profile(userId:string){return this.db.prepare("SELECT * FROM phone_profiles WHERE user_id=?").bind(userId).first<Job>()}
  async eligible(job:Job,reserved=false){
   if(!voiceConfig(this.env).enabled||await areBlocked(this.db,job.giver_id,job.recipient_id))return null;
+  if(await this.db.prepare("SELECT 1 FROM requests WHERE listing_id=? AND need_id=? AND requester_id=? AND withdrawn=1").bind(job.listing_id,job.need_id,job.recipient_id).first())return null;
   const [item,need,giver,recipient]=await Promise.all([
    this.db.prepare("SELECT * FROM listings WHERE id=?").bind(job.listing_id).first<Job>(),
    this.db.prepare("SELECT * FROM needs WHERE id=?").bind(job.need_id).first<Job>(),
@@ -63,14 +64,21 @@ export class VoiceService {
  }
  async queueMatches(){
   if(!voiceConfig(this.env).enabled)return;
-  const [offers,needs]=await Promise.all([
+  const [offers,needs,existing,withdrawn,blocks]=await Promise.all([
    this.db.prepare("SELECT l.* FROM listings l JOIN phone_profiles p ON p.user_id=l.owner_id WHERE l.kind='offer' AND l.status='available' AND l.call_opt_in=1 AND p.giver_consent=1 AND p.paused=0 AND p.verified_at IS NOT NULL ORDER BY l.created_at ASC LIMIT 100").all<MatchItem>(),
-   this.db.prepare("SELECT n.* FROM needs n JOIN phone_profiles p ON p.user_id=n.user_id WHERE n.status='open' AND n.call_opt_in=1 AND p.recipient_consent=1 AND p.paused=0 AND p.verified_at IS NOT NULL ORDER BY n.created_at ASC LIMIT 200").all<MatchNeed>()
+   this.db.prepare("SELECT n.* FROM needs n JOIN phone_profiles p ON p.user_id=n.user_id WHERE n.status='open' AND n.call_opt_in=1 AND p.recipient_consent=1 AND p.paused=0 AND p.verified_at IS NOT NULL AND (p.last_called_at IS NULL OR p.last_called_at<?) AND (SELECT count(*) FROM call_attempts recent WHERE recent.recipient_id=n.user_id AND recent.created_at>?)<5 ORDER BY n.created_at ASC LIMIT 200").bind(Date.now()-15*60000,Date.now()-86400000).all<MatchNeed>(),
+   this.db.prepare("SELECT j.listing_id,j.need_id FROM call_jobs j JOIN listings l ON l.id=j.listing_id JOIN needs n ON n.id=j.need_id WHERE l.status='available' AND n.status='open' AND NOT (j.status='cancelled' AND j.attempts=0 AND j.provider_call_id IS NULL AND COALESCE(j.outcome,'') IN ('no_longer_eligible','consent_or_availability_changed','calling_disabled'))").all<{listing_id:string;need_id:string}>(),
+   this.db.prepare("SELECT r.listing_id,r.need_id FROM requests r JOIN listings l ON l.id=r.listing_id JOIN needs n ON n.id=r.need_id WHERE r.withdrawn=1 AND l.status='available' AND n.status='open'").all<{listing_id:string;need_id:string}>(),
+   this.db.prepare("SELECT blocker_id,blocked_id FROM user_blocks").all<{blocker_id:string;blocked_id:string}>()
   ]);
-  const matches=rankedMatches(offers.results,needs.results).slice(0,100);
+  const pair=(a:string,b:string)=>JSON.stringify([a,b]);
+  const excluded=new Set([...existing.results,...withdrawn.results].map(row=>pair(row.listing_id,row.need_id)));
+  const blocked=new Set(blocks.results.flatMap(row=>[pair(row.blocker_id,row.blocked_id),pair(row.blocked_id,row.blocker_id)]));
+  // Previously processed/withdrawn pairs must not consume the next 100 queue slots forever.
+  const matches=rankedMatches(offers.results,needs.results).filter(m=>!excluded.has(pair(m.item.id,m.need.id))&&!blocked.has(pair(m.item.owner_id,m.need.user_id))).slice(0,100);
   if(!matches.length)return;
   const now=Date.now();
-  await this.db.batch(matches.map(m=>this.db.prepare("INSERT INTO call_jobs(id,listing_id,need_id,giver_id,recipient_id,score,match_reason,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'queued',?,?) ON CONFLICT DO NOTHING").bind(crypto.randomUUID(),m.item.id,m.need.id,m.item.owner_id,m.need.user_id,m.score,m.reason,now,now)));
+  await this.db.batch(matches.map(m=>this.db.prepare("INSERT INTO call_jobs(id,listing_id,need_id,giver_id,recipient_id,score,match_reason,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'queued',?,?) ON CONFLICT(listing_id,need_id) DO UPDATE SET status='queued',score=excluded.score,match_reason=excluded.match_reason,outcome=NULL,ended_at=NULL,updated_at=excluded.updated_at WHERE call_jobs.status='cancelled' AND call_jobs.attempts=0 AND call_jobs.provider_call_id IS NULL AND call_jobs.outcome IN ('no_longer_eligible','consent_or_availability_changed','calling_disabled') AND NOT EXISTS(SELECT 1 FROM requests r WHERE r.listing_id=excluded.listing_id AND r.need_id=excluded.need_id AND r.requester_id=excluded.recipient_id AND r.withdrawn=1)").bind(crypto.randomUUID(),m.item.id,m.need.id,m.item.owner_id,m.need.user_id,m.score,m.reason,now,now)));
  }
  async claim(id:string){
   const now=Date.now();
@@ -81,9 +89,12 @@ export class VoiceService {
  }
  async dispatch(limit=3){
   await this.reconcile();
-  if(!voiceConfig(this.env).enabled)return;
+  if(!voiceConfig(this.env).enabled)return {enabled:false,attempted:0};
   await this.queueMatches();
-  const rows=await this.db.prepare("SELECT j.* FROM call_jobs j JOIN needs n ON n.id=j.need_id WHERE j.status='queued' ORDER BY j.score DESC,n.created_at ASC,j.created_at ASC,j.id ASC LIMIT 30").all<Job>();
+  // Filter temporary cooldowns before LIMIT so one recipient's waiting matches cannot
+  // starve a ready neighbor. claim() repeats these checks under its transaction lock.
+  const now=Date.now();
+  const rows=await this.db.prepare("SELECT j.* FROM call_jobs j JOIN needs n ON n.id=j.need_id JOIN phone_profiles p ON p.user_id=j.recipient_id WHERE j.status='queued' AND (p.last_called_at IS NULL OR p.last_called_at<?) AND (SELECT count(*) FROM call_attempts recent WHERE recent.recipient_id=j.recipient_id AND recent.created_at>?)<5 ORDER BY j.score DESC,n.created_at ASC,j.created_at ASC,j.id ASC LIMIT 30").bind(now-15*60000,now-86400000).all<Job>();
   let count=0;
   for(const queued of rows.results){
    if(count>=limit)break;
@@ -108,6 +119,7 @@ export class VoiceService {
     }else await this.finish(claimed.id,"failed","provider_rejected");
    }
   }
+  return {enabled:true,attempted:count};
  }
  async bindCallback(call:any){
   if(!call||typeof call.id!=="string")return null;

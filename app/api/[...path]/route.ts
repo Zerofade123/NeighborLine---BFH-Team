@@ -14,6 +14,7 @@ import { areBlocked, createMatches } from "../../../lib/community/service";
 import { validAttributes } from "../../../lib/community/matching";
 import { knownPlaces, radiusChoices } from "../../../lib/community/places";
 import { prohibitedItem } from "../../../lib/community/prohibited";
+import { publishListing } from "../../../lib/community/publish";
 
 export const dynamic = "force-dynamic";
 type Listing = Record<string, any>;
@@ -121,12 +122,7 @@ async function handle(request:Request, payload?:Record<string,any>) {
   const keys:string[]=[];
   try {
    for(const bytes of decoded){const key="photos/"+crypto.randomUUID()+".jpg";keys.push(key);await storage.put(key,bytes,"image/jpeg")}
-   const id=crypto.randomUUID(),now=Date.now();
-   const writes=[db.prepare("INSERT INTO listings(id,owner_id,name,title,description,category,kind,condition,area,pickup,photos,status,call_opt_in,created_at,updated_at,attributes) VALUES(?,?,?,?,?,?,?,?,?,?,?,'available',?,?,?,?)").bind(id,user.userId,name,title,description,data.category,data.kind,data.condition,area,pickup,JSON.stringify(keys.map(k=>"/api/"+k)),Number(callOptIn),now,now,JSON.stringify(attributes))];
-   const newNeedId=crypto.randomUUID();
-   if(data.kind==="request")writes.push(db.prepare("INSERT INTO needs(id,user_id,title,category,area,description,call_opt_in,source_listing_id,status,created_at,updated_at,attributes) VALUES(?,?,?,?,?,?,?,?,'open',?,?,?)").bind(newNeedId,user.userId,title,data.category,area,description,Number(callOptIn),id,now,now,JSON.stringify(attributes)));
-   await db.batch(writes);
-   try{await createMatches(db,data.kind==="request"?{needId:newNeedId}:{listingId:id})}catch{console.error("Ayllo matching could not complete after publishing")}
+   const {id,now}=await publishListing(db,{ownerId:user.userId,name,title,description,category:data.category,kind:data.kind,condition:data.condition,area,pickup,photos:keys.map(k=>"/api/"+k),callOptIn,attributes});
    return json({listing:publicItem({id,owner_id:user.userId,name,title,description,category:data.category,kind:data.kind,condition:data.condition,area,pickup,attributes:JSON.stringify(attributes),photos:JSON.stringify(keys.map(k=>"/api/"+k)),call_opt_in:Number(callOptIn),status:"available",created_at:now},user.userId)},201);
   } catch(error) {await Promise.allSettled(keys.map(key=>storage.remove(key)));throw error}
  }

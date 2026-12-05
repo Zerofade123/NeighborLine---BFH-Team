@@ -14,9 +14,10 @@ import { useToast } from "@/components/ayllo/Toast";
 import { cx } from "@/components/ayllo/cx";
 import { toApiError } from "@/lib/client/api";
 import { allowedInsteadCopy, categories, categoryIcon, categoryLabel } from "@/lib/client/categories";
-import { refreshAfterChange, useSession } from "@/lib/client/hooks";
+import { refreshAfterChange, usePhoneProfile, useSession } from "@/lib/client/hooks";
 import { createListing } from "@/lib/client/listings";
 import { loginHref } from "@/lib/client/session";
+import { canUseCalls } from "@/lib/client/voice";
 import { DEFAULT_PICKUP, toListingPayload, type RequestDraft } from "@/lib/client/talk/draft";
 
 import { PlaceInput } from "./PlaceInput";
@@ -56,6 +57,9 @@ export function RequestSummary({ fields, onChange, entryMode, note, secondary, a
   const router = useRouter();
   const toast = useToast();
   const { user } = useSession();
+  const phone = usePhoneProfile();
+  const callsAllowed = canUseCalls(phone.data, "recipient");
+  const [callOptIn, setCallOptIn] = useState(false);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const problemRef = useRef<HTMLDivElement>(null);
@@ -132,7 +136,7 @@ export function RequestSummary({ fields, onChange, entryMode, note, secondary, a
     setPublishing(true);
     setProblem(null);
     try {
-      await createListing(toListingPayload(result.draft));
+      await createListing({ ...toListingPayload(result.draft), callOptIn: callsAllowed && callOptIn });
       void refreshAfterChange();
       toast.success("Your need is posted. Track it in My activity and review suggestions in Matches.");
       router.push(routes.needs);
@@ -270,6 +274,20 @@ export function RequestSummary({ fields, onChange, entryMode, note, secondary, a
       ) : (
         <div className={styles.publish}>
           <div className={cx(styles.confirm, confirmError && styles.confirmInvalid)}>
+            {callsAllowed ? (
+              <Checkbox
+                label="Call me when an item matches"
+                description="Ayllo calls you first. Say yes to connect to an opted-in giver. You can turn calls off in My activity."
+                checked={callOptIn}
+                disabled={publishing}
+                onChange={(event) => setCallOptIn(event.target.checked)}
+              />
+            ) : user && phone.data ? (
+              <Notice tone="info" title="Want a phone introduction?">
+                {phone.data.config.enabled ? "Verify your number and enable calls in Settings. You can also turn them on for this request later in My activity." : phone.data.config.message}
+                <Button variant="quiet" size="sm" href={routes.settings}>Phone settings</Button>
+              </Notice>
+            ) : null}
             <Checkbox
               label="This is what I need. Post it."
               description="Ayllo checks every new post for you and tells you when something fits."

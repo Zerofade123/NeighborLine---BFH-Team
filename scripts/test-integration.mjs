@@ -76,7 +76,7 @@ try {
   check(login.ok && (await login.text()).includes('Email me a link'), 'the sign-in page is served at /login');
   for (const suite of suites) {
     console.log('--- ' + suite);
-    await run('python3', [suite, active.base]);
+    await run(process.platform === 'win32' ? 'python' : 'python3', [suite, active.base]);
   }
   await active.stop(); active = undefined;
 

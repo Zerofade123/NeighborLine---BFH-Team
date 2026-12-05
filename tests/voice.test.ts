@@ -9,6 +9,8 @@ import { ProviderError, safeControlUrl, TwilioVerify, VapiProvider, type VoicePr
 import { VoiceService } from "../lib/voice/service.ts";
 import { voiceWebhook } from "../lib/voice/webhook.ts";
 import { voiceApi } from "../lib/voice/api.ts";
+import { callWorker } from "../lib/voice/worker.ts";
+import { publishListing } from "../lib/community/publish.ts";
 
 // Each fixture is a fresh in-memory Postgres (PGlite) with supabase/migrations applied.
 class FakeProvider implements VoiceProvider {
@@ -32,6 +34,8 @@ async function fixture(extraRecipient=false){
  return {local,db,provider,service};
 }
 async function started(extra=false){const f=await fixture(extra);await f.service.dispatch(1);const job=await f.local.prepare("SELECT * FROM call_jobs WHERE status IN ('starting','calling','ringing')").first<any>();assert.ok(job);return {...f,job}}
+const workerSecret="unit-test-worker-secret-never-used-in-production";
+const workerRequest=()=>new Request("https://ayllo.example/api/cron/calls",{headers:{Authorization:"Bearer "+workerSecret}});
 const state=async(f:Awaited<ReturnType<typeof fixture>>)=>({item:await f.local.prepare("SELECT * FROM listings WHERE id='chair'").first<any>(),need:await f.local.prepare("SELECT * FROM needs WHERE id='need'").first<any>()});
 
 test("blocked users cannot receive calls or approve a stale phone introduction",async()=>{
@@ -260,4 +264,100 @@ test("a late connection after hold expiry is stopped even when both profiles rem
  assert.equal(f.provider.stops.length,1);
  assert.equal((await f.service.job(f.job.id))!.status,'cancelled');
  assert.equal((await state(f)).item.status,'available');
+});
+
+test("the scheduled worker refuses missing/wrong credentials before any work and reports failures safely",async()=>{
+ let runs=0;
+ const dispatch=async()=>{runs++;return {enabled:true,attempted:0}};
+ const credentials: [string|null,string|undefined][]=[[null,workerSecret],["Bearer wrong",workerSecret],["Bearer "+workerSecret,undefined]];
+ for(const [header,secret] of credentials){
+  const request=new Request("https://ayllo.example/api/cron/calls",{headers:header?{Authorization:header}:{}});
+  assert.equal((await callWorker(request,secret,dispatch)).status,401);
+ }
+ assert.equal(runs,0);
+ const failed=await callWorker(workerRequest(),workerSecret,async()=>{throw new Error("private phone and token must not escape")});
+ assert.equal(failed.status,503);assert.ok(!(await failed.text()).includes("private phone"));
+});
+
+for(const first of ["request","offer"] as const)test(`normal publishing (${first} first) creates a match and the worker calls exactly once`,async(t)=>{
+ const f=await fixture();t.after(()=>f.local.close());
+ await f.db.batch([f.db.prepare("DELETE FROM listings"),f.db.prepare("DELETE FROM needs")]);
+ const post={name:"Maya",title:"Study chair",description:"A compact study chair",category:"furniture",condition:"Good",area:"Maplewood",pickup:"Weekend pickup",photos:[],callOptIn:true,attributes:{}};
+ const order=first==="request"?["request","offer"] as const:["offer","request"] as const;
+ let needId:string|null=null;
+ for(const kind of order){
+  const saved=await publishListing(f.db,{...post,kind,ownerId:kind==="request"?"recipient":"giver"});
+  if(saved.needId)needId=saved.needId;
+  if(kind===order[0]){await f.service.dispatch();assert.equal(f.provider.calls.length,0)}
+ }
+ const need=await f.db.prepare("SELECT n.*,l.call_opt_in AS public_opt_in FROM needs n JOIN listings l ON l.id=n.source_listing_id WHERE n.id=?").bind(needId).first<any>();
+ assert.equal(need.call_opt_in,1);assert.equal(need.public_opt_in,1);
+ assert.equal((await f.db.prepare("SELECT count(*) AS count FROM need_matches").first<any>()).count,1);
+ await Promise.all([callWorker(workerRequest(),workerSecret,()=>f.service.dispatch()),callWorker(workerRequest(),workerSecret,()=>f.service.dispatch())]);
+ assert.equal(f.provider.calls.length,1,"overlapping scheduled runs cannot duplicate the call");
+ const job=await f.db.prepare("SELECT * FROM call_jobs").first<any>();
+ assert.equal((await f.service.decision(job.id,"yes",true,"yes")).status,"transferring");
+ assert.equal(f.provider.transfers.length,1);
+ assert.equal((await f.db.prepare("SELECT status FROM needs WHERE id=?").bind(needId).first<any>()).status,"reserved");
+});
+
+test("a later worker run resumes a cooldown without another app mutation",async(t)=>{
+ const f=await fixture();t.after(()=>f.local.close());
+ const originalNow=Date.now;const now=originalNow();
+ await f.db.prepare("UPDATE phone_profiles SET last_called_at=? WHERE user_id='recipient'").bind(now).run();
+ await callWorker(workerRequest(),workerSecret,()=>f.service.dispatch());
+ assert.equal(f.provider.calls.length,0);
+ try{
+  Date.now=()=>now+16*60000;
+  await callWorker(workerRequest(),workerSecret,()=>f.service.dispatch());
+  assert.equal(f.provider.calls.length,1);
+ }finally{Date.now=originalNow}
+});
+
+test("withdrawn requests stay blocked, while an unattempted paused match can recover after explicit unpause",async(t)=>{
+ const f=await fixture();t.after(()=>f.local.close());
+ await f.service.queueMatches();
+ await f.db.prepare("UPDATE phone_profiles SET paused=1 WHERE user_id='recipient'").run();
+ await f.service.dispatch();
+ assert.equal((await f.db.prepare("SELECT status FROM call_jobs").first<any>()).status,"cancelled");
+ await f.db.prepare("UPDATE phone_profiles SET paused=0 WHERE user_id='recipient'").run();
+ await f.service.dispatch();assert.equal(f.provider.calls.length,1);
+ await f.service.ended((await f.db.prepare("SELECT id FROM call_jobs").first<any>()).id,"customer-did-not-answer");
+ await f.db.prepare("UPDATE phone_profiles SET last_called_at=0 WHERE user_id='recipient'").run();
+ await f.service.dispatch();assert.equal(f.provider.calls.length,1,"attempted calls never silently restart");
+ await f.db.prepare("DELETE FROM call_jobs").run();
+ await f.db.prepare("INSERT INTO requests(id,listing_id,requester_id,need_id,name,message,created_at,expires_at,withdrawn) VALUES('withdrawn','chair','recipient','need','Maya','No longer wanted',?,?,1)").bind(Date.now(),Date.now()+60000).run();
+ await f.service.dispatch();assert.equal(f.provider.calls.length,1);
+ assert.equal((await f.db.prepare("SELECT count(*) AS count FROM call_jobs").first<any>()).count,0);
+ await f.service.dispatch();assert.equal(f.provider.calls.length,1);
+});
+
+test("processed pairs cannot consume all queue slots ahead of an uncontacted neighbor",async(t)=>{
+ const f=await fixture(true);t.after(()=>f.local.close());
+ await f.service.queueMatches();
+ await f.db.prepare("UPDATE call_jobs SET status='declined',attempts=1 WHERE recipient_id='recipient'").run();
+ await f.db.prepare("DELETE FROM call_jobs WHERE recipient_id='recipient-two'").run();
+ for(let i=0;i<101;i++){
+  const id="declined-"+i;
+  await f.db.prepare("INSERT INTO needs(id,user_id,title,category,area,description,call_opt_in,status,created_at,updated_at) VALUES(?,'recipient','Grey study chair','furniture','Maplewood','A compact grey chair',1,'open',0,0)").bind(id).run();
+  await f.db.prepare("INSERT INTO call_jobs(id,listing_id,need_id,giver_id,recipient_id,score,match_reason,status,attempts,created_at,updated_at) VALUES(?,'chair',?,'giver','recipient',100,'Already declined','declined',1,0,0)").bind(id,id).run();
+ }
+ await f.service.dispatch(1);
+ assert.equal(f.provider.calls.length,1);assert.equal(f.provider.calls[0].recipientNumber,"+12125550103");
+});
+
+test("cooldown-blocked high-ranked jobs cannot crowd a ready recipient out of the worker batch",async(t)=>{
+ const f=await fixture(true);t.after(()=>f.local.close());
+ await f.service.queueMatches();
+ const base=(await f.db.prepare("SELECT * FROM call_jobs WHERE recipient_id='recipient'").first<any>())!;
+ await f.db.prepare("UPDATE phone_profiles SET last_called_at=? WHERE user_id='recipient'").bind(Date.now()).run();
+ for(let i=0;i<35;i++){
+  const needId="waiting-"+i;
+  await f.db.prepare("INSERT INTO needs(id,user_id,title,category,area,description,call_opt_in,status,created_at,updated_at) VALUES(?,'recipient','Study chair','furniture','Maplewood','A chair',1,'open',?,?)").bind(needId,Date.now(),Date.now()).run();
+  await f.db.prepare("INSERT INTO call_jobs(id,listing_id,need_id,giver_id,recipient_id,score,match_reason,status,created_at,updated_at) VALUES(?,'chair',?,'giver','recipient',100,'Waiting','queued',?,?)").bind("waiting-job-"+i,needId,Date.now(),Date.now()).run();
+ }
+ await f.db.prepare("UPDATE call_jobs SET score=1 WHERE recipient_id='recipient-two'").run();
+ await f.service.dispatch(1);
+ assert.equal(f.provider.calls.length,1);assert.equal(f.provider.calls[0].recipientNumber,"+12125550103");
+ assert.equal((await f.service.job(base.id))!.attempts,0);
 });

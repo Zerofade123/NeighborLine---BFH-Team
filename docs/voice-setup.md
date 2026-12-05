@@ -1,7 +1,7 @@
 
 # Ayllo phone introductions
 
-The integration is implemented, but real calls and verification texts are OFF until provider configuration and agreed real-device tests are complete. The in-app simulation never dials numbers, sends messages, or changes inventory.
+The production integration is enabled in **test mode for the two agreed phone numbers only**. Two real recipient-to-giver calls completed with spoken acceptance, and the team confirmed two-way audio on both. Public-number calling is still restricted. Local defaults and the in-app simulation do not place calls.
 
 ## What runs where
 
@@ -31,7 +31,11 @@ Call completion or a successful transfer-control response is NOT proof the giver
 
 Publishing an offer or need, changing a relevant setting, and receiving a call callback trigger a bounded background dispatch that runs right after the response is sent (Next.js `after()`). Queue entries and holds are durable database rows. Decline and terminal callbacks can advance the next match without a browser staying open.
 
-The deployment has no independently configured periodic scheduler. A queued job held by a cooldown resumes on the next relevant app mutation/callback. Expired holds stop blocking public availability and manual approvals by timestamp even before a cleanup pass. Cleanup and best-effort provider cancellation happen on the next dispatch. A production rollout should add periodic queue recovery, for example a Vercel Cron Job; the app alone does not provision one.
+`vercel.json` registers a production recovery job every minute at `/api/cron/calls`. It awaits a bounded dispatch of at most three attempts and also reconciles expired holds. Queued matches resume after cooldown without another app action or an open browser. Vercel Pro or Enterprise is needed for this frequency; the current project is Pro. Vercel sends `Authorization: Bearer CRON_SECRET`; missing or incorrect credentials are refused before database/provider access. A failed run returns 503 and the next scheduled invocation can recover durable work. An ambiguous provider result is never blindly redialed.
+
+The request review screen (both talk and type) offers an unchecked **Call me when an item matches** option when phone settings are ready. Giving has its own unchecked opt-in. Otherwise, both screens explain how to set up optional phone introductions. Existing posts can be opted in or out from My activity. A queued match cancelled before any attempt can recover when its owner explicitly restores consent; a declined, attempted, withdrawn or released match does not silently restart. Cooldown and daily-cap filtering happens before the worker batch limit so waiting matches do not crowd out ready neighbors.
+
+The worker checks current inventory, request state, account consent and per-post consent again before dialing and before transferring. Overlapping scheduled and app-triggered runs share the same atomic claim, so they cannot dial the same match twice. A call connection reserves the item; the giver must still confirm the handoff before it becomes given.
 
 ## Server configuration
 
@@ -49,6 +53,7 @@ Set credentials as environment variables in the Vercel project settings (mark th
 - VAPI_ASSISTANT_ID: saved assistant created by the setup script or configured in the dashboard.
 - VAPI_PHONE_NUMBER_ID: imported outbound-capable phone number.
 - VAPI_WEBHOOK_SECRET: a strong random bearer token shared with Vapi's saved server credential.
+- CRON_SECRET: a separate random server-only bearer secret (at least 32 random bytes recommended). Add it to Vercel Production and the ignored local `.env.local`; redeploy after changing it. Never use a `NEXT_PUBLIC_` prefix. The scheduler uses the production deployment's captured value.
 - TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_VERIFY_SERVICE_SID: credentials for the verification service.
 
 Create a Vapi Custom Credential of type Bearer Token. Its Authorization header must contain the same VAPI_WEBHOOK_SECRET. Set VAPI_SERVER_CREDENTIAL_ID locally for the setup script. The assistant's server URL must be stored on the saved assistant, not overridden on each call: Vapi withholds saved credentials when the server URL is supplied in a call request.
@@ -74,13 +79,13 @@ Run:
 
 The voice tests use fake telephony/verification providers and an isolated in-memory Postgres (PGlite). They do not send SMS or place calls. `npm run test:integration` runs the Python suites against a local server only and continues to verify manual reservations and duplicate-fulfillment protection.
 
-## Remaining live acceptance tests
+## Live acceptance evidence and remaining checks
 
 Verify both agreed phones, opt both accounts into calls, enable the giver's specific item and the recipient's specific need, and switch on test-mode calling. Test clear yes, no, uncertain replies, no answer, giver unavailable, opt-out during ringing, a need fulfilled elsewhere, callback replay, and two competing matches. Confirm the call reaches only the giver's stored verified number and that closing a need blocks a late transfer.
 
-A saved Vapi assistant and provider credentials are configured. The server decision instructions were updated with `scripts/update-voice-contract.mjs`; this script changes instructions only and never places calls or enables calling. End-to-end telephone delivery and carrier behavior still require the agreed real-device tests above. Code regression tests use fake providers.
+A saved Vapi assistant and provider credentials are configured. The server decision instructions were updated with `scripts/update-voice-contract.mjs`; this script changes instructions only and never places calls or enables calling. On December 5, 2026, two approved calls reached the recipient ending 2347; saying yes connected to the giver ending 4721. Provider events recorded a forwarded call, and the team confirmed both phones rang and both people heard each other. A real Twilio Verify SMS and approval were also completed for 4721. The 2347 private test profile used the explicitly allowed team test proof; do not present this as two completed SMS verifications. Private fixtures were removed after testing. These two successes do not prove all carrier and failure cases listed above; automated regressions use fake providers and never spend calling credits.
 
-Before deploying the updated calling code, apply `supabase/migrations/20261205010000_call_attempts.sql` to the production Postgres database. The migration is additive, retains conservative attempt history for legacy jobs, enables row-level security and grants no public Data API access. Local PGlite applies it automatically.
+`supabase/migrations/20261205010000_call_attempts.sql` is already applied to the current production Postgres database. Apply it before deploying to a new database. The migration is additive, retains conservative attempt history for legacy jobs, enables row-level security and grants no public Data API access. Local PGlite applies it automatically.
 
 ## Primary references
 
@@ -90,3 +95,5 @@ Before deploying the updated calling code, apply `supabase/migrations/2026120501
 - https://docs.vapi.ai/calls/call-features
 - https://www.twilio.com/docs/verify/api/verification
 - https://www.twilio.com/docs/verify/api/verification-check
+- https://vercel.com/docs/cron-jobs/manage-cron-jobs
+- https://vercel.com/docs/cron-jobs/usage-and-pricing
