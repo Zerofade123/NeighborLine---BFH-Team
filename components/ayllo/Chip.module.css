@@ -4,7 +4,7 @@
   max-width: 100%;
   min-height: var(--control-xs);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-full);
   color: var(--color-ink);
   font-size: var(--text-13);
@@ -55,7 +55,7 @@
 .remove::after {
   content: "";
   position: absolute;
-  inset: -4px 0;
+  inset: calc(var(--space-half) * -1) 0;
 }
 
 .chip:has(.edit:hover) {
@@ -86,7 +86,7 @@
 .input {
   min-width: 0;
   max-width: 100%;
-  height: calc(var(--control-xs) - 2px);
+  height: calc(var(--control-xs) - var(--stroke));
   padding: 0;
   background: transparent;
   border: 0;
@@ -121,7 +121,7 @@
 }
 
 .remove::after {
-  inset: -8px;
+  inset: calc(var(--space-1) * -1);
 }
 
 .remove:hover {

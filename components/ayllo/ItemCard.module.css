@@ -91,37 +91,48 @@
   color: var(--color-muted);
 }
 
-/* Featured: opens a row group. Two columns wide, photo beside the text from 768 px. */
+/*
+  Featured: opens a row group. Two columns wide, and two rows tall from 768 px.
+  The photo takes all the height the grid gives the card, so the card never has a blank area.
+*/
 .featured {
   grid-column: span 2;
 }
 
+.featured:not(.request) .photo {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+}
+
+.featured:not(.request) .fill {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+.featured:not(.request) .body {
+  flex: none;
+  gap: var(--space-1);
+}
+
 @media (min-width: 768px) {
   .featured:not(.request) {
-    flex-direction: row;
-    align-items: stretch;
-    gap: var(--space-3);
-    padding: var(--space-2);
-    background: var(--color-surface);
-    border: var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-  }
-
-  .featured:not(.request) .photo {
-    flex: 0 0 46%;
-  }
-
-  .featured:not(.request) .body {
-    justify-content: center;
-    gap: var(--space-1);
-    padding-right: var(--space-2);
+    grid-row: span 2;
   }
 
   .featured:not(.request) .title {
     font-size: var(--text-32);
     line-height: var(--leading-heading);
     letter-spacing: var(--tracking-heading);
+  }
+
+  .featured:not(.request) .description {
+    max-width: var(--measure);
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 }
 

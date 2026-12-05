@@ -46,6 +46,10 @@ The old backend cannot run under `next dev` in a worktree. In development the AP
 
 Fixtures simulate the happy paths and simple mutations, not the server's validation. Fixture mode is never part of a production bundle.
 
+### See everything first
+
+Open `/dev/components?fixtures=maya` (the gallery, `app/(redesign)/dev/components/`): every component in every state, with the fixtures. Screenshots at 375 and 1280 px are in `docs/redesign-screens/phase1/`. Run the tests with `node --experimental-strip-types --test tests/talk.test.ts`.
+
 ### Components (`components/ayllo/`)
 
 | Component | File | Use |
@@ -283,7 +287,7 @@ Note: `app/route.ts` currently serves the old UI at `/` and a page cannot share 
 
 - `PageHeader title="Board"` with description "Everything here is free. Can't find it? Ask once and Ayllo will watch for it."
 - `Tabs` "Items to pick up" (kind offer) and "Neighbors asking" (kind request), with counts. Filters: search `Input` with the search icon, neighborhood `Select` ("All neighborhoods" plus the areas present), sort `Select` (Newest, A to Z). Keep the filters in the URL query so a filtered board is shareable.
-- Grid: 2 columns at 375 px, 3 at 768 px, 4 at 1280 px. In each group of 7 items the first is `featured` (spans 2 columns and 2 rows from 768 px). 4:5 photos, giver first. No Free badge.
+- Grid: 2 columns at 375 px, 3 at 768 px, 4 at 1280 px. In each group of 7 items the first is `featured`. `ItemCard featured` sets its own spans (2 columns, and 2 rows from 768 px) and its photo fills the height, so the page only declares the grid columns (see the ItemCard block of the gallery). 4:5 photos, giver first. No Free badge.
 - "Neighbors asking" uses the request variant of `ItemCard` (no photo) with a quiet "I have this" linking to `routes.give`.
 - No result: `EmptyState title="Can't find it?" description="Ask once and Ayllo will watch for it."` with primary "Ask for it" to `routes.ask` (prefill the search text as `?item=`) and quiet "Clear filters".
 - States: loading (`ItemCardSkeleton` grid of 8), error, empty tab, validating (no flicker: keep the cards).

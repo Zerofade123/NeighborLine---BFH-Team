@@ -11,7 +11,7 @@
     talk.end()              // the end button
     talk.finished && talk.draft   → show the editable summary, publish with createListing(toListingPayload(draft))
 */
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { useSession } from "../hooks.ts";
 import { createTalkEngine, type StartOptions, type TalkEngine, type TalkOptions, type TalkState } from "./engine.ts";
@@ -56,12 +56,13 @@ export function useTalk(overrides: Partial<Pick<TalkOptions, "speech" | "sendTur
   const name = user?.name ?? "";
   const area = user?.area ?? "";
   const signedIn = !!user;
-  const overridesRef = useRef(overrides);
+  // The overrides of the first render are kept: tests and the gallery pass them once.
+  const [initial] = useState(overrides);
 
   const engine = useMemo<TalkEngine | null>(() => {
     if (typeof window === "undefined") return null;
-    return createTalkEngine({ user: signedIn ? { name, area } : null, aiAvailable, ...overridesRef.current });
-  }, [signedIn, name, area, aiAvailable]);
+    return createTalkEngine({ user: signedIn ? { name, area } : null, aiAvailable, ...initial });
+  }, [signedIn, name, area, aiAvailable, initial]);
 
   useEffect(() => {
     if (!engine) return;

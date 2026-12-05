@@ -61,6 +61,8 @@ const id = (prefix: string) => prefix + "-" + Math.random().toString(36).slice(2
 function handle(path: string, options: ApiOptions): unknown {
   const data = state as Fixtures;
   const method = options.method ?? "GET";
+  // Development fake: request bodies are read loosely on purpose.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const body = (options.body ?? {}) as Record<string, any>;
   const parts = path.split("/");
   const now = Date.now();

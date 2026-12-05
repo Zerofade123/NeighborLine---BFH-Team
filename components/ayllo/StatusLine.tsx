@@ -31,6 +31,8 @@ export function StatusLine({ step, stopped = false, label, variant = "full", cla
   const summary = "Status: " + currentLabel + (current >= 0 ? ", step " + (current + 1) + " of " + STATUS_STEPS.length : "") + (stopped ? ", stopped" : "");
 
   if (variant === "compact") {
+    // "Given · Given" says nothing twice: the sentence is shown only when it adds something.
+    const detail = label && current >= 0 && label.trim().toLowerCase() !== currentLabel.toLowerCase() ? label : null;
     return (
       <div className={cx(styles.compact, stopped && styles.stopped, className)}>
         <span className="ayllo-sr-only">{summary}.</span>
@@ -41,7 +43,7 @@ export function StatusLine({ step, stopped = false, label, variant = "full", cla
         </span>
         <span className={styles.compactLabel}>
           <span aria-hidden="true">{current >= 0 ? currentLabel : (label ?? currentLabel)}</span>
-          {label && current >= 0 ? <span className={styles.compactDetail}> · {label}</span> : null}
+          {detail ? <span className={styles.compactDetail}> · {detail}</span> : null}
         </span>
       </div>
     );

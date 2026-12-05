@@ -80,7 +80,7 @@
 }
 
 .ellipsis {
-  animation: blink 1200ms ease-in-out infinite;
+  animation: blink var(--loop-base) ease-in-out infinite;
 }
 
 @keyframes blink {
@@ -116,5 +116,5 @@
 }
 
 .note svg {
-  margin-top: 1px;
+  margin-top: var(--hairline);
 }
