@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type DragEvent } from "react";
+import { useCallback, useId, useRef, useState, type DragEvent } from "react";
 
 import { Badge } from "@/components/ayllo/Badge";
 import { Button, IconButton } from "@/components/ayllo/Button";
@@ -11,6 +11,7 @@ import { limits } from "@/lib/client/categories";
 
 import styles from "./PhotoPicker.module.css";
 import { PhotoError, prepareImage, TOO_LARGE } from "./photos";
+import { CameraCapture } from "./CameraCapture";
 
 export interface PhotoPickerProps {
   photos: string[];
@@ -23,11 +24,13 @@ export interface PhotoPickerProps {
 
 /**
  * Step 1 of Give: up to 4 photos, the first is the cover.
- * "Take a photo" opens the camera on a phone; "Choose from your phone" opens the library.
+ * "Take a photo" opens a real browser camera preview. "Choose a photo" opens the library.
  */
 export function PhotoPicker({ photos, onChange, error, focusId }: PhotoPickerProps) {
-  const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
+  const [cameraOpen,setCameraOpen]=useState(false);
+  const closeCamera=useCallback(()=>setCameraOpen(false),[]);
+  const busyRef=useRef(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -36,12 +39,14 @@ export function PhotoPicker({ photos, onChange, error, focusId }: PhotoPickerPro
   const message = problem ?? error ?? null;
 
   async function add(files: FileList | File[] | null) {
+    if(busyRef.current)return false;
     const list = Array.from(files ?? []);
-    if (!list.length) return;
+    if (!list.length) return false;
     setProblem(null);
     if (list.length > room) setProblem(room > 0 ? "Only " + limits.photos + " photos fit. The first " + room + " were added." : "You already have " + limits.photos + " photos. Remove one to add another.");
     const picked = list.slice(0, Math.max(0, room));
-    if (!picked.length) return;
+    if (!picked.length) return false;
+    busyRef.current=true;
     setBusy(true);
     const ready: string[] = [];
     for (const file of picked) {
@@ -52,7 +57,9 @@ export function PhotoPicker({ photos, onChange, error, focusId }: PhotoPickerPro
       }
     }
     setBusy(false);
+    busyRef.current=false;
     if (ready.length) onChange([...photos, ...ready].slice(0, limits.photos));
+    return ready.length>0;
   }
 
   function onDrop(event: DragEvent<HTMLElement>) {
@@ -74,19 +81,6 @@ export function PhotoPicker({ photos, onChange, error, focusId }: PhotoPickerPro
 
   const inputs = (
     <>
-      <input
-        ref={camera}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="ayllo-sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(event) => {
-          void add(event.target.files);
-          event.target.value = "";
-        }}
-      />
       <input
         ref={library}
         type="file"
@@ -112,12 +106,12 @@ export function PhotoPicker({ photos, onChange, error, focusId }: PhotoPickerPro
         iconStart="camera"
         loading={busy}
         aria-describedby={message ? errorId : undefined}
-        onClick={() => camera.current?.click()}
+        onClick={() => setCameraOpen(true)}
       >
         Take a photo
       </Button>
       <Button variant={primary ? "secondary" : "quiet"} size={primary ? "md" : "sm"} iconStart="plus" disabled={busy} onClick={() => library.current?.click()}>
-        Choose from your phone
+        Choose a photo
       </Button>
     </div>
   );
@@ -125,6 +119,7 @@ export function PhotoPicker({ photos, onChange, error, focusId }: PhotoPickerPro
   return (
     <div className={styles.picker}>
       {inputs}
+      {cameraOpen?<CameraCapture onClose={closeCamera} onChoose={()=>{closeCamera();library.current?.click();}} onUse={(file)=>add([file])}/>:null}
       {photos.length === 0 ? (
         <div
           className={cx(styles.drop, dragging && styles.dragging, message && styles.invalid)}
@@ -154,10 +149,10 @@ export function PhotoPicker({ photos, onChange, error, focusId }: PhotoPickerPro
                       <Badge tone="primary">Cover</Badge>
                     </span>
                   ) : null}
-                  <IconButton icon="close" label={"Remove photo " + (index + 1)} variant="secondary" size="sm" className={styles.remove} onClick={() => remove(index)} />
+                  <IconButton icon="close" label={"Remove photo " + (index + 1)} variant="secondary" size="sm" className={styles.remove} disabled={busy} onClick={() => remove(index)} />
                 </div>
                 {index > 0 ? (
-                  <Button variant="quiet" size="sm" onClick={() => makeCover(index)}>
+                  <Button variant="quiet" size="sm" disabled={busy} onClick={() => makeCover(index)}>
                     Make cover
                   </Button>
                 ) : (
@@ -174,7 +169,7 @@ export function PhotoPicker({ photos, onChange, error, focusId }: PhotoPickerPro
               </li>
             ) : null}
           </ul>
-          {room > 0 ? buttons(false) : <p className={styles.dropHint}>That's the most photos an item can have.</p>}
+          {room > 0 ? buttons(false) : <p className={styles.dropHint}>That’s the most photos an item can have.</p>}
         </>
       )}
       {message ? (

@@ -48,7 +48,7 @@ async function handle(request:Request, payload?:Record<string,any>) {
  }
  if(!db) return json({error:"Shared storage is being prepared. Please try again shortly."},503);
  if(parts[0]==="listings" && parts.length===1 && request.method==="GET") {
-  const rows=await db.prepare("SELECT l.* FROM listings l WHERE l.status='available' AND l.kind IN ('offer','request') AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=l.owner_id) OR (b.blocker_id=l.owner_id AND b.blocked_id=?)) AND NOT EXISTS(SELECT 1 FROM call_jobs j WHERE j.listing_id=l.id AND j.status IN ('starting','calling','ringing') AND j.hold_until>?) AND NOT EXISTS(SELECT 1 FROM needs n WHERE n.source_listing_id=l.id AND n.status<>'open') ORDER BY l.created_at DESC LIMIT 200").bind(user?.userId||"",user?.userId||"",Date.now()).all();
+  const rows=await db.prepare("SELECT l.* FROM listings l WHERE l.status='available' AND l.id NOT LIKE 'qa-call-%' AND l.kind IN ('offer','request') AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=l.owner_id) OR (b.blocker_id=l.owner_id AND b.blocked_id=?)) AND NOT EXISTS(SELECT 1 FROM call_jobs j WHERE j.listing_id=l.id AND j.status IN ('starting','calling','ringing') AND j.hold_until>?) AND NOT EXISTS(SELECT 1 FROM needs n WHERE n.source_listing_id=l.id AND n.status<>'open') ORDER BY l.created_at DESC LIMIT 200").bind(user?.userId||"",user?.userId||"",Date.now()).all();
   return json({listings:rows.results.map(r=>publicItem(r as Listing,user?.userId))});
  }
  if(request.method!=="GET") {
