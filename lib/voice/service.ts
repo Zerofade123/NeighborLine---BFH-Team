@@ -173,7 +173,7 @@ export class VoiceService {
    if(paused[1].meta.changes)await this.stop(job);
    return {status:"pickup_pending",message:"Automated calls are paused. The reservation remains available in My activity; pickup is not confirmed."};
   }
-  const negative=/^(?:no(?: thanks| thank you)?|nope|not (?:now|interested)|i(?: am|'m) not interested|i (?:don[’']t|do not) (?:want|need) (?:it|that)|not this (?:one|item))[.! ,]*$/i.test(reply.trim());
+  const negative=/^(?:no(?: thanks| thank you| not now| not interested| i(?: am|'m) not interested)?|nope|not (?:now|interested)|i(?: am|'m) not interested|i (?:don[’']t|do not) (?:want|need) (?:it|that)|not this (?:one|item))$/i.test(reply.replace(/[,!.]+/g," ").replace(/\s+/g," ").trim());
   if(decision==="no"&&(!confirmed||!negative))return {status:"clarify",message:"A clear no from the recipient is required. Please clarify instead of recording a decline."};
   if(!["starting","calling","ringing"].includes(job.status))return {status:job.status,message:"This decision has already been processed."};
   const result=await this.db.prepare("UPDATE call_jobs SET status='declined',decision=?,outcome=?,hold_until=NULL,ended_at=?,updated_at=? WHERE id=? AND status IN ('starting','calling','ringing')").bind(decision,decision==="pause"?"calls_paused":"recipient_declined",Date.now(),Date.now(),id).run();

@@ -18,7 +18,8 @@ export async function voiceWebhook(request:Request,db:Db|undefined,env:VoiceEnvi
  if(!job)return json({error:"Unknown call."},404);
  // A cancellation while ringing may precede a late provider connection.
  // Recheck at connection time so that answering cannot revive an opted-out call.
- if(message.type==="status-update"&&message.status==="in-progress"&&!(await service.eligible(job))&&!(await service.eligible(job,true))){
+ const active=["starting","calling","ringing","accepted","transferring"].includes(job.status)&&(["accepted","transferring"].includes(job.status)||job.hold_until>Date.now());
+ if(message.type==="status-update"&&message.status==="in-progress"&&(!active||(!(await service.eligible(job))&&!(await service.eligible(job,true))))){
   await service.stop(job);
   await service.finish(job.id,"cancelled","no_longer_eligible");
   return json({ok:true});

@@ -177,7 +177,7 @@ test("an unconfirmed or contradictory no cannot decline a match; a confirmed no 
  assert.equal((await f.service.decision(f.job.id,'no',false,'no')).status,'clarify');
  assert.equal((await f.service.decision(f.job.id,'no',true,'yes actually')).status,'clarify');
  assert.equal((await f.service.job(f.job.id))!.status,'calling');
- assert.equal((await f.service.decision(f.job.id,'no',true,'no thanks')).status,'declined');
+ assert.equal((await f.service.decision(f.job.id,'no',true,'No, thanks.')).status,'declined');
  assert.deepEqual(f.provider.stops,[f.job.provider_call_id]);
  assert.equal((await state(f)).need.status,'open');
 });
@@ -250,4 +250,14 @@ test("explicit retries report the cooldown instead of promising an immediate cal
  await f.service.ended(f.job.id,'customer-did-not-answer');
  await assert.rejects(f.service.retry(f.job.id,'recipient'),/15 minutes/);
  assert.equal((await f.service.job(f.job.id))!.status,'no_answer');
+});
+
+test("a late connection after hold expiry is stopped even when both profiles remain eligible",async()=>{
+ const f=await started();
+ await f.local.prepare('UPDATE call_jobs SET hold_until=0 WHERE id=?').bind(f.job.id).run();
+ const request=new Request('https://ayllo.example/api/voice/webhook',{method:'POST',headers:{Authorization:'Bearer '+env.VAPI_WEBHOOK_SECRET,'Content-Type':'application/json'},body:JSON.stringify({message:{type:'status-update',status:'in-progress',call:{id:f.job.provider_call_id}}})});
+ assert.equal((await voiceWebhook(request,f.db,env,f.provider)).status,200);
+ assert.equal(f.provider.stops.length,1);
+ assert.equal((await f.service.job(f.job.id))!.status,'cancelled');
+ assert.equal((await state(f)).item.status,'available');
 });
