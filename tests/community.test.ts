@@ -156,5 +156,10 @@ test('live conversation stays off by default and validates facts before allowing
   assert.equal(await guideRequest(env,input,fakeOutput({question:'Ready',ready:true,fields:{...fields,area:'Maplewood',item:'x'.repeat(91)}})),null);
   assert.equal((await guideRequest(env,input,fakeOutput({question:'Review your summary',ready:true,fields:{...fields,area:'Maplewood'}})))?.ready,true);
   assert.equal(await guideRequest(env,input,(async()=>{throw new Error('timeout')}) as any),null);
+  const filled={item:'a small desk',details:'Narrow',area:'Maplewood',pickup:'Weekends',name:'Maya'};
+  assert.equal((await guideRequest(env,input,fakeOutput({question:'Any drawers?',ready:false,fields:filled})))?.ready,true,'A complete summary must stop the conversation');
+  const requiredOnly={...filled,details:'',pickup:''};
+  assert.equal((await guideRequest(env,input,fakeOutput({question:'Any size preference?',ready:false,fields:requiredOnly})))?.ready,false,'Early turns may still ask optional questions');
+  assert.equal((await guideRequest(env,{...input,turn:5},fakeOutput({question:'Any size preference?',ready:false,fields:requiredOnly})))?.ready,true,'Late turns finish once required facts exist');
   const {db}=await fixture();const result=await api(db,'recipient','enrichment','POST',{action:'request-conversation',...input,consent:true});const body:any=await result.json();assert.equal(body.available,false);assert.equal(body.turn,null);
 });

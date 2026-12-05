@@ -14,7 +14,7 @@
     const error=!item?'Tell us which item you need.':!String(answers.area||'').trim()?'Add your neighborhood.':!String(answers.name||'').trim()?'Add a first name.':'';
     if(error)return {error};
     for(const q of questions)if(String(answers[q.key]||'').trim().length>q.max)return {error:'Please shorten your '+q.key+' answer.'};
-    const description=['I’m looking for '+item+'.',String(answers.details||'').trim()].filter(Boolean).join(' ');
+    const details=String(answers.details||'').trim(),description=['I’m looking for '+item+'.',details&&details[0].toUpperCase()+details.slice(1)].filter(Boolean).join(' ');
     return {draft:{...base,title:('Looking for '+item).slice(0,90),description,area:String(answers.area).trim(),name:String(answers.name).trim(),pickup:String(answers.pickup||'').trim()||'Pickup to be agreed privately.',kind:'request',category:'furniture',condition:'Not applicable',photos:[],callOptIn:false,attributes:{...emptyAttributes},requestEntryMode:'guided',requestAnswers:{...answers}}};
   }
   function answersFrom(value={}){
