@@ -25,3 +25,10 @@ test('spoken answers become clean titles and skip words are recognized',()=>{
  for(const word of ['skip','No','flexible','nothing.'])assert.ok(skipWords.test(word),word);
  assert.ok(!skipWords.test('Oak Park'));
 });
+test('a change of mind is recognized in set-question mode',()=>{
+ const {changeOfMind,cleanItem}=window.aylloRequestFlow;
+ for(const [said,item] of [['Actually I need a phone','a phone'],['No, actually a phone instead','a phone instead'],['wait, I changed my mind, a laptop','a laptop'],['Make it a winter coat','a winter coat']]){const m=said.match(changeOfMind);assert.ok(m,said);assert.equal(cleanItem(m[1]),item)}
+ for(const said of ['Weekends','No','Harlem','Actually'])assert.ok(!(said.match(changeOfMind)?.[1]||'').trim(),said);
+ assert.equal(buildDraft({...answers,item:'a phone instead'}).draft.title,'Looking for a phone');
+ assert.equal(buildDraft(answers).draft.category,'other');
+});

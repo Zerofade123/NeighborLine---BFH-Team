@@ -1,14 +1,14 @@
 # Ayllo — BFH Team
 
 Post what your home needs, once.
-Ayllo keeps suitable furniture and household items in your match inbox, with a reason.
+Ayllo keeps suitable items, from phones and coats to furniture, in your match inbox, with a reason. People can ask for anything a neighbor could give away; weapons, tasers, explosives, drugs, medication, alcohol and tobacco are refused by the server.
 Neighbors choose a recipient, agree on pickup privately, and give useful things a second home.
 
 [Open the public app](https://neighborline-community-gaoussou.gaoussou-keita441104.chatgpt.site)
 
 ## What is live, what needs configuration
 
-- **Live:** furniture and household posts, camera/photos, posted needs, persistent in-app matches and unread counts, match reasons, requests, atomic reservations, private pickup plans, owner-confirmed completion, reporting and account blocking. Sign-in uses ChatGPT; anonymous visitors can browse.
+- **Live:** posts for any item, My area (neighborhood and travel distance), camera/photos, posted needs, persistent in-app matches and unread counts, match reasons, requests, atomic reservations, private pickup plans, owner-confirmed completion, reporting and account blocking. Sign-in uses ChatGPT; anonymous visitors can browse.
 - **Optional provider integration:** AI photo/text suggestions use a backend OpenAI adapter and require an API key plus an explicit enable switch. Users must check suggested attributes. Without the provider, editable details and deterministic text matching work normally.
 - **Twilio verification:** backend send/check endpoints and trial errors are wired. Credentials belong only in encrypted Site runtime variables or ignored local .dev.vars. The supplied credentials failed a read-only authentication check; verification stays OFF until corrected. No real SMS delivery is claimed.
 - **Calls:** Vapi integration remains OFF. “Try a simulated call” is an explicitly labeled example that never dials. Verification does not activate calls.
@@ -79,12 +79,16 @@ Optional browser dictation requires a consent checkbox and an explicit start. Yo
 
 The optional request-draft backend adapter can turn a description into editable wording after an explicit click. Talk to Ayllo also has a request-conversation adapter for follow-up questions, enabled only after provider configuration and consent. It creates an editable title and description, never publishes, and requires the existing AI_MATCHING_ENABLED switch and OPENAI_API_KEY. Both AI features share the daily usage limit of 10 calls per user. Provider failures preserve the original text. Run npm run test:request for dictation lifecycle checks.
 
+## My area and distance
+
+Each signed-in person saves a neighborhood and a travel distance (my neighborhood only, 1, 3, 5 or 10 miles) in My corner, Settings. Requests use it without asking. The same neighborhood always matches. For about 80 New York City neighborhoods, Ayllo knows an approximate center and also matches givers within the chosen distance; other neighborhood names match only when spelled the same. No street address is ever stored. Phone-call introductions still use the same-neighborhood rule.
+
 ## Two ways to request
 
 Request an item opens two choices: Talk to Ayllo and Type it myself. Both produce the same structured text request and an editable summary. Publishing requires checking that the summary is correct and then explicitly pressing Publish request. Photos remain exclusive to Give an item.
 
-Talk to Ayllo is a hands-free voice chat. One screen explains what happens to the voice and text; pressing Start talking is the consent and the user gesture the browser needs for the microphone and speech. Ayllo then greets the user out loud ("How can I help you today?"), listens, sends the answer, speaks the next question and listens again, with no form and no extra buttons. The orb can be tapped to skip Ayllo's speech or to finish an answer early, and a text box is always there for typing instead. Collected fields appear as chips above the chat. When everything is collected, the chat hands over to the same editable summary as the form.
+Talk to Ayllo is a hands-free voice chat. One screen explains what happens to the voice and text; pressing Start talking is the consent and the user gesture the browser needs for the microphone and speech. Ayllo then greets the user out loud ("How can I help you today? You can ask for anything"), listens, sends the answer, speaks the next question and listens again, with no form and no extra buttons. The orb can be tapped to skip Ayllo's speech or to finish an answer early, and a text box is always there for typing instead. Collected fields appear as chips above the chat. When everything is collected, the chat hands over to the same editable summary as the form.
 
-With live AI (signed in, AI_MATCHING_ENABLED and OPENAI_API_KEY set), each answer goes through the request-conversation adapter, which picks the next question and stops once item, neighborhood and first name are known and details and pickup were asked once (a server rule also stops it after five turns). Signed-out visitors are offered sign-in, or the same chat with set questions. Without AI, or if the provider fails, the chat continues with set questions: item, details, neighborhood, pickup and first name, where "skip" works for optional ones. Speech uses the browser's Web Speech API (best in Chrome and Edge); where it is missing, the chat still works by typing. No speech operation publishes a request. Publishing submits only reviewed listing fields, excluding the raw conversation. Calls and verification texts stay off.
+Ayllo never asks where the person lives. The neighborhood and travel distance come from My area (Settings in My corner), set once on the first conversation. With live AI (signed in, AI_MATCHING_ENABLED and OPENAI_API_KEY set), each answer goes through the request-conversation adapter together with the earlier questions and answers, so the model understands when the person changes their mind ("a phone... no, a chair... actually a phone"): the newest item always replaces the old one. It stops once the item is known and details and pickup were asked once (a server rule also stops it after five turns). Prohibited items are refused on the server before the model is called. Signed-out visitors are offered sign-in, or the same chat with set questions. Without AI, or if the provider fails, the chat continues with set questions: item, details, pickup and first name, where "skip" works for optional ones and "actually, a phone" changes the item. Speech uses the browser's Web Speech API (best in Chrome and Edge); where it is missing, the chat still works by typing. No speech operation publishes a request. Publishing submits only reviewed listing fields, excluding the raw conversation. Calls and verification texts stay off.
 
 Published requests use compact text cards with a category icon, description, neighborhood and an I can help action. Request detail views do not display legacy or example photos; stored legacy records are preserved.

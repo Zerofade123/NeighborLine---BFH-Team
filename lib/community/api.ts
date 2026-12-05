@@ -1,6 +1,7 @@
 import { areBlocked, currentMatches, createMatches } from "./service.ts";
 import { aiReady, suggestAttributes, draftRequest, guideRequest, type MatchingEnvironment } from "./enrichment.ts";
 import { validAttributes } from "./matching.ts";
+import { prohibitedItem, prohibitedMessage } from "./prohibited.ts";
 
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const clean=(value:any,max:number)=>typeof value==="string"&&value.trim().length<=max?value.trim():null;
@@ -9,7 +10,7 @@ export async function communityApi(request:Request,parts:string[],userId:string,
   if(parts[0]==="matches"){
     if(method==="GET"&&parts.length===1){const matches=await currentMatches(db,userId);return json({matches,unread:matches.filter(m=>!m.read).length,delivery:"in-app",aiSuggestionsAvailable:aiReady(env)})}
     if(method==="POST"&&parts.length===1&&data.action==="refresh"){
-      const needs=await db.prepare("SELECT id FROM needs WHERE user_id=? AND status='open' AND category='furniture'").bind(userId).all<{id:string}>();
+      const needs=await db.prepare("SELECT id FROM needs WHERE user_id=? AND status='open'").bind(userId).all<{id:string}>();
       for(const need of needs.results)await createMatches(db,{needId:need.id});
       return json({ok:true});
     }
@@ -33,17 +34,26 @@ export async function communityApi(request:Request,parts:string[],userId:string,
       const answer=clean(data.answer||"",1000),question=clean(data.question||"",350),fields=data.fields;
       if(answer===null||question===null||data.consent!==true||!Number.isInteger(data.turn)||data.turn<0||data.turn>7||!fields)return json({error:"Choose a supported conversation turn and agree to send your answers for AI help."},400);
       const limits:Record<string,number>={item:90,details:1000,area:60,pickup:240,name:50};
+      const history=data.history===undefined?[]:data.history;
+      if(!Array.isArray(history)||history.length>14||history.some((h:any)=>!h||clean(h.q,350)===null||clean(h.a,1000)===null))return json({error:"The conversation history could not be read. Please start again."},400);
       for(const [key,max]of Object.entries(limits))if(clean(fields[key],max)===null)return json({error:"Some request details are too long. Please shorten them."},400);
+      // Prohibited items are refused here, before the AI and before the daily allowance.
+      if(prohibitedItem(answer)){
+        const kept=Object.fromEntries(Object.keys(limits).map(k=>[k,fields[k].trim()]));
+        if(prohibitedItem(kept.item))kept.item='',kept.details='';
+        return json({available:true,turn:{question:prohibitedMessage,ready:false,fields:kept},message:"This item can't be requested on Ayllo."});
+      }
       const day=Math.floor(Date.now()/86400000),id=userId+":"+day;
       const quota=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=count+1 WHERE count<10").bind(id,userId,day).run();
       if(!quota.meta.changes)return json({error:"The AI conversation allowance was reached. Your draft is safe; continue with the guided demo or type instead."},429);
-      const turn=await guideRequest(env,{answer,question,fields:Object.fromEntries(Object.keys(limits).map(k=>[k,fields[k].trim()])) as any,turn:data.turn});
+      const turn=await guideRequest(env,{answer,question,fields:Object.fromEntries(Object.keys(limits).map(k=>[k,fields[k].trim()])) as any,turn:data.turn,history:history.map((h:any)=>({q:h.q.trim(),a:h.a.trim()}))});
       return json({available:true,turn,message:turn?"Review what Ayllo understood before publishing.":"AI could not respond. Your answer is still here; try again, use the guided demo or switch to typing."});
     }
     if(data.action==="request-draft"){
       if(!aiReady(env))return json({available:false,draft:null,message:"AI writing is not connected yet. Your own description is ready to edit and publish."});
       const notes=clean(data.notes,1500);
       if(!notes||notes.length<5||data.consent!==true)return json({error:"Describe what you need and agree to send your text for an AI draft."},400);
+      if(prohibitedItem(notes))return json({error:prohibitedMessage},400);
       const day=Math.floor(Date.now()/86400000),id=userId+":"+day;
       const quota=await db.prepare("INSERT INTO ai_usage(id,user_id,day,count) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET count=count+1 WHERE count<10").bind(id,userId,day).run();
       if(!quota.meta.changes)return json({error:"AI draft limit reached for today. You can still publish your own description."},429);

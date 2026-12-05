@@ -7,10 +7,12 @@ import { communityApi } from "../../../lib/community/api";
 import { aiReady } from "../../../lib/community/enrichment";
 import { areBlocked, createMatches } from "../../../lib/community/service";
 import { validAttributes } from "../../../lib/community/matching";
+import { knownPlaces, radiusChoices } from "../../../lib/community/places";
+import { prohibitedItem } from "../../../lib/community/prohibited";
 
 export const dynamic = "force-dynamic";
 type Listing = Record<string, any>;
-const categories = ["furniture","clothing","books","food","garden","kids","skills"];
+const categories = ["furniture","electronics","clothing","books","kitchen","kids","garden","other"];
 const json = (data:unknown,status=200) => Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const text = (v:unknown,max:number,min=1) => typeof v==="string" && v.trim().length>=min && v.trim().length<=max ? v.trim() : null;
 function publicItem(row:Listing,userId?:string) {
@@ -27,7 +29,10 @@ async function handle(request:Request, payload?:Record<string,any>) {
  const db=env.DB;
  const bucket=env.BUCKET;
  const user=await getChatGPTUser();
- if(parts[0]==="session" && request.method==="GET") return json({user:user?{name:user.fullName?.split(" ")[0]||"Neighbor"}:null,aiAvailable:aiReady(env)});
+ if(parts[0]==="session" && request.method==="GET") {
+  const profile=user&&db?await db.prepare("SELECT area,radius_miles FROM profiles WHERE user_id=?").bind(user.userId).first<{area:string;radius_miles:number}>().catch(()=>null):null;
+  return json({user:user?{name:user.fullName?.split(" ")[0]||"Neighbor",area:profile?.area||"",radius:profile?.radius_miles??0}:null,aiAvailable:aiReady(env),places:knownPlaces.map(p=>p.replace(/\b\w/g,c=>c.toUpperCase()))});
+ }
  if(!db || !bucket) return json({error:"Shared storage is being prepared. Please try again shortly."},503);
  if(parts[0]==="photos" && request.method==="GET" && parts.length===2) {
   if(!/^[a-f0-9-]{36}\.jpg$/.test(parts[1]))return json({error:"Photo not found."},404);
@@ -36,7 +41,7 @@ async function handle(request:Request, payload?:Record<string,any>) {
   return new Response(photo.body,{headers:{"Content-Type":"image/jpeg","Cache-Control":"public, max-age=86400","X-Content-Type-Options":"nosniff"}});
  }
  if(parts[0]==="listings" && parts.length===1 && request.method==="GET") {
-  const rows=await db.prepare("SELECT l.* FROM listings l WHERE l.status='available' AND l.category='furniture' AND l.kind IN ('offer','request') AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=l.owner_id) OR (b.blocker_id=l.owner_id AND b.blocked_id=?)) AND NOT EXISTS(SELECT 1 FROM call_jobs j WHERE j.listing_id=l.id AND j.status IN ('starting','calling','ringing') AND j.hold_until>?) AND NOT EXISTS(SELECT 1 FROM needs n WHERE n.source_listing_id=l.id AND n.status<>'open') ORDER BY l.created_at DESC LIMIT 200").bind(user?.userId||"",user?.userId||"",Date.now()).all();
+  const rows=await db.prepare("SELECT l.* FROM listings l WHERE l.status='available' AND l.kind IN ('offer','request') AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=l.owner_id) OR (b.blocker_id=l.owner_id AND b.blocked_id=?)) AND NOT EXISTS(SELECT 1 FROM call_jobs j WHERE j.listing_id=l.id AND j.status IN ('starting','calling','ringing') AND j.hold_until>?) AND NOT EXISTS(SELECT 1 FROM needs n WHERE n.source_listing_id=l.id AND n.status<>'open') ORDER BY l.created_at DESC LIMIT 200").bind(user?.userId||"",user?.userId||"",Date.now()).all();
   return json({listings:rows.results.map(r=>publicItem(r as Listing,user?.userId))});
  }
  if(request.method!=="GET") {
@@ -45,6 +50,16 @@ async function handle(request:Request, payload?:Record<string,any>) {
   if(!request.headers.get("content-type")?.startsWith("application/json"))return json({error:"Use JSON for this request."},415);
  }
  if(!user)return json({error:"Sign in with ChatGPT to post, request an item, or manage your listings.",signIn:true},401);
+
+ if(parts[0]==="profile" && parts.length===1 && request.method==="POST") {
+  const area=text(payload?.area,60),radius=Number(payload?.radius);
+  if(!area||!radiusChoices.includes(radius))return json({error:"Add your neighborhood (not your street address) and choose how far you can go."},400);
+  await db.prepare("INSERT INTO profiles(user_id,area,radius_miles,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET area=excluded.area,radius_miles=excluded.radius_miles,updated_at=excluded.updated_at").bind(user.userId,area,radius,Date.now()).run();
+  // A wider radius can reveal matches for requests that are already open.
+  const open=await db.prepare("SELECT id FROM needs WHERE user_id=? AND status='open'").bind(user.userId).all<{id:string}>();
+  for(const need of open.results)try{await createMatches(db,{needId:need.id})}catch{console.error("Ayllo matching could not refresh after a profile change")}
+  return json({profile:{area,radius}});
+ }
 
  if(["matches","safety","enrichment"].includes(parts[0]) || (parts[0]==="needs"&&payload?.action==="details"))return communityApi(request,parts,user.userId,db,env,payload);
 
@@ -80,7 +95,8 @@ async function handle(request:Request, payload?:Record<string,any>) {
   const data=payload!;
   const title=text(data.title,90),description=text(data.description,1500),name=text(data.name,50),area=text(data.area,60),pickup=text(data.pickup,240);
   if(!title||!description||!name||!area||!pickup||!categories.includes(data.category)||!["offer","request","time"].includes(data.kind)||!["Like new","Good","Well-loved","Not applicable"].includes(data.condition))return json({error:"Please complete the title, category, condition, description, name, neighborhood, and pickup details."},400);
-  if(data.category!=="furniture" || !["offer","request"].includes(data.kind))return json({error:"This demo is focused on furniture and household items."},400);
+  if(!["offer","request"].includes(data.kind))return json({error:"Choose to give an item or ask for one."},400);
+  if(prohibitedItem(title+" "+description))return json({error:"Ayllo can't be used to give or ask for weapons, tasers, explosives, drugs, medication, alcohol or tobacco."},400);
   const attributes=data.attributes===undefined?{}:validAttributes(data.attributes);
   if(!attributes)return json({error:"Check the item matching details."},400);
   const callOptIn=data.callOptIn===true;

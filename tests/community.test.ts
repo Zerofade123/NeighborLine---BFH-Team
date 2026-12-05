@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync,readdirSync} from "node:fs";
 import {relevance,validAttributes} from "../lib/community/matching.ts";
+import {milesBetween,placeKey} from "../lib/community/places.ts";
+import {prohibitedItem} from "../lib/community/prohibited.ts";
 import {createMatches,currentMatches,areBlocked} from "../lib/community/service.ts";
 import {communityApi} from "../lib/community/api.ts";
 import {suggestAttributes,draftRequest,guideRequest} from "../lib/community/enrichment.ts";
@@ -39,7 +41,7 @@ async function api(db:D1Database,user:string,path:string,method='GET',data:any={
 }
 test('relevance works without phone consent, rejects different items, areas and size conflicts',()=>{
   assert.equal(relevance(item,need)?.label,'Strong match');
-  for(const other of [{...item,title:'Green sofa',description:'Large couch'},{...item,area:'Elsewhere'},{...item,status:'reserved'},{...item,owner_id:'recipient'},{...item,category:'food'},{...item,description:'A large chair'}])assert.equal(relevance(other,need),null);
+  for(const other of [{...item,title:'Green sofa',description:'Large couch'},{...item,area:'Elsewhere'},{...item,status:'reserved'},{...item,owner_id:'recipient'},{...item,title:'Used phone',description:'An unlocked smartphone'},{...item,description:'A large chair'}])assert.equal(relevance(other,need),null);
   assert.equal(relevance(item,{...need,status:'fulfilled'}),null);
   assert.equal(validAttributes({...blank,color:'<script>'}),null);
   assert.equal(validAttributes({...blank,objectType:'weapon'}),null);
@@ -162,4 +164,41 @@ test('live conversation stays off by default and validates facts before allowing
   assert.equal((await guideRequest(env,input,fakeOutput({question:'Any size preference?',ready:false,fields:requiredOnly})))?.ready,false,'Early turns may still ask optional questions');
   assert.equal((await guideRequest(env,{...input,turn:5},fakeOutput({question:'Any size preference?',ready:false,fields:requiredOnly})))?.ready,true,'Late turns finish once required facts exist');
   const {db}=await fixture();const result=await api(db,'recipient','enrichment','POST',{action:'request-conversation',...input,consent:true});const body:any=await result.json();assert.equal(body.available,false);assert.equal(body.turn,null);
+});
+
+test('any item can be matched, across categories, and phones never match chairs',()=>{
+  const phone={...item,title:'Used phone',description:'An unlocked smartphone',category:'electronics'};
+  assert.ok(relevance(phone,{...need,title:'Looking for a phone',description:'Any phone that works',category:'other'}));
+  assert.equal(relevance(phone,need),null);
+});
+test('the travel radius from My area widens matches only for neighborhoods Ayllo can place',()=>{
+  const harlem={...need,area:'Harlem'},nearby={...item,area:'East Harlem'},far={...item,area:'Bay Ridge'};
+  assert.equal(placeKey('Harlem, Manhattan'),'harlem');assert.equal(placeKey('Bed-Stuy'),'bed stuy');assert.equal(placeKey('Downtown Brooklyn'),'downtown brooklyn');
+  assert.ok((milesBetween('Harlem','East Harlem')||0)<2);
+  assert.equal(relevance(nearby,harlem),null,'Radius 0 means my neighborhood only');
+  const match=relevance(nearby,{...harlem,radius:3});assert.ok(match?.reason.includes('within 3 mi'));
+  assert.equal(relevance(far,{...harlem,radius:5}),null);
+  assert.ok(relevance({...item,area:'Harlem, Manhattan'},harlem)?.reason.includes('same neighborhood'));
+  assert.equal(relevance({...item,area:'Maplewood'},{...need,area:'Oak Park',radius:10}),null,'Unknown neighborhoods only match by name');
+});
+test('weapons, tasers, drugs and similar items are refused, ordinary tools are not',async()=>{
+  for(const t of ['I need a taser','a stun gun','a Glock','pepper spray','an AR-15','some weed','a phone and a gun','brass knuckles'])assert.equal(prohibitedItem(t),true,t);
+  for(const t of ['a phone','a hot glue gun','kitchen knives','a weed trimmer','wine glasses','a bullet journal','a toy gun'])assert.equal(prohibitedItem(t),false,t);
+  const {db}=await fixture();let calls=0;
+  const env={AI_MATCHING_ENABLED:'true',OPENAI_API_KEY:'unit-test-not-real'};
+  const fields={item:'a chair',details:'',area:'Harlem',pickup:'',name:'Maya'};
+  const realFetch=globalThis.fetch;globalThis.fetch=(async()=>{calls++;throw new Error('must not call the AI')}) as any;
+  try{
+    const result=await communityApi(new Request('https://ayllo.test/api/enrichment',{method:'POST'}),['enrichment'],'recipient',db,env,{action:'request-conversation',answer:'Actually I need a taser',question:'Any pickup preferences?',fields,turn:2,consent:true});
+    const body:any=await result.json();assert.equal(calls,0);assert.ok(body.turn.question.includes('weapons'));assert.equal(body.turn.ready,false);assert.equal(body.turn.fields.item,'a chair');
+  }finally{globalThis.fetch=realFetch}
+});
+test('the conversation sends its history and keeps the profile neighborhood even if the model drops it',async()=>{
+  let captured:any;const env={AI_MATCHING_ENABLED:'true',OPENAI_API_KEY:'unit-test-not-real'};
+  const fields={item:'a chair',details:'',area:'Harlem',pickup:'',name:'Maya'};
+  const fetcher:any=async(_u:any,o:any)=>{captured=JSON.parse(o.body);return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({question:'Got it, a phone instead. Any model or size?',ready:false,fields:{...fields,item:'a phone',area:''}})}]}]})};
+  const history=[{q:'How can I help you today?',a:'A chair'}];
+  const reply=await guideRequest(env,{answer:'phone',question:'Any color?',fields,turn:1,history},fetcher);
+  assert.deepEqual(JSON.parse(captured.input).history,history);assert.ok(captured.instructions.includes('change their mind'));
+  assert.equal(reply?.fields.item,'a phone');assert.equal(reply?.fields.area,'Harlem');
 });
